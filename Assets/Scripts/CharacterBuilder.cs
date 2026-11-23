@@ -14,6 +14,7 @@ public static class CharacterBuilder
             case CustomerKind.Gapjil: shirt = Palette.Shadow; break;    // dark suit
             case CustomerKind.Messy: shirt = Palette.Accent; break;     // yellow tee
             case CustomerKind.Thrower: shirt = Palette.Staff; break;    // cash green
+            case CustomerKind.Beggar: shirt = Palette.Shelf; break;     // worn gray rags
         }
 
         var root = new GameObject("Body").transform;
@@ -55,6 +56,9 @@ public static class CharacterBuilder
             case CustomerKind.Thrower:
                 AddThrower(root);
                 break;
+            case CustomerKind.Beggar:
+                AddBeggar(root);
+                break;
         }
 
         return root;
@@ -86,6 +90,28 @@ public static class CharacterBuilder
         Prim.Make(PrimitiveType.Cube, root, "Crumb1", Palette.SkinB, new Vector3(-0.07f, 1.57f, 0.245f), Vector3.one * 0.03f);
         Prim.Make(PrimitiveType.Cube, root, "Crumb2", Palette.SkinB, new Vector3(0.09f, 1.54f, 0.25f), Vector3.one * 0.03f);
         Prim.Make(PrimitiveType.Cube, root, "Crumb3", Palette.Props, new Vector3(0.0f, 1.5f, 0.255f), Vector3.one * 0.035f);
+    }
+
+    // Beanie, patched rags, droopy brows, and a tin cup held out front
+    static void AddBeggar(Transform root)
+    {
+        Prim.Make(PrimitiveType.Sphere, root, "Beanie", Palette.Counter, new Vector3(0f, 1.92f, -0.02f), new Vector3(0.58f, 0.34f, 0.54f));
+        Prim.Make(PrimitiveType.Sphere, root, "BeaniePom", Palette.Props, new Vector3(0f, 2.1f, -0.02f), Vector3.one * 0.1f);
+
+        // Sad brows: inner ends HIGH (opposite of the angry boss)
+        var browL = Prim.Make(PrimitiveType.Cube, root, "BrowL", Palette.Shadow, new Vector3(-0.1f, 1.86f, 0.235f), new Vector3(0.15f, 0.03f, 0.03f));
+        browL.transform.localRotation = Quaternion.Euler(0f, 0f, 20f);
+        var browR = Prim.Make(PrimitiveType.Cube, root, "BrowR", Palette.Shadow, new Vector3(0.1f, 1.86f, 0.235f), new Vector3(0.15f, 0.03f, 0.03f));
+        browR.transform.localRotation = Quaternion.Euler(0f, 0f, -20f);
+
+        // Patches on the rags
+        Prim.Make(PrimitiveType.Cube, root, "Patch1", Palette.Props, new Vector3(-0.15f, 1.05f, 0.21f), new Vector3(0.16f, 0.16f, 0.03f));
+        Prim.Make(PrimitiveType.Cube, root, "Patch2", Palette.ShirtB, new Vector3(0.14f, 0.85f, 0.21f), new Vector3(0.14f, 0.14f, 0.03f));
+
+        // Tin cup held out, with a couple of coins
+        Prim.Make(PrimitiveType.Cylinder, root, "Cup", Palette.Shelf, new Vector3(0.46f, 0.84f, 0.3f), new Vector3(0.2f, 0.09f, 0.2f));
+        Prim.Make(PrimitiveType.Cylinder, root, "CupRim", Palette.Shadow, new Vector3(0.46f, 0.935f, 0.3f), new Vector3(0.22f, 0.01f, 0.22f));
+        Prim.Make(PrimitiveType.Cylinder, root, "Coin", Palette.Accent, new Vector3(0.44f, 0.94f, 0.3f), new Vector3(0.07f, 0.008f, 0.07f));
     }
 
     // Shades, a gold chain, and a fat wad of cash

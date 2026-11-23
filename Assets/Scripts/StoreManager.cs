@@ -119,6 +119,13 @@ public class StoreManager : MonoBehaviour
     {
         "받아!", "거스름돈 필요 없어!", "돈이 말한다!", "돈비 내린다!", "팁이다!"
     };
+    static readonly string[] BeggarLines =
+    {
+        "한 번만 봐주세요~", "천 원만요...", "배가 너무 고파요ㅠ", "이거 하나만 주세요~", "복 받으실 거예요!"
+    };
+    const float SnatchSeconds = 1.4f;
+    const int SnatchPenalty = 30;
+    const float SnatchGaugeBump = 0.1f;
     int rudeSpawned;
     SpeechBubble lastBubble;
 
@@ -174,7 +181,7 @@ public class StoreManager : MonoBehaviour
         CustomerKind kind = CustomerKind.Normal;
         if (rude)
         {
-            kind = rudeSpawned < 3 ? (CustomerKind)(rudeSpawned + 1) : (CustomerKind)Random.Range(1, 4);
+            kind = rudeSpawned < 4 ? (CustomerKind)(rudeSpawned + 1) : (CustomerKind)Random.Range(1, 5);
             rudeSpawned++;
         }
         var body = CharacterBuilder.Build(go.transform, Palette.RandomShirt(), Palette.RandomSkin(), kind);
@@ -246,6 +253,13 @@ public class StoreManager : MonoBehaviour
                     MoneyBill.Spray(c.transform.position + new Vector3(0f, 1.3f, -0.3f), 5);
                     Sfx.Play(Sfx.Id.Bill, 0.9f, Random.Range(0.95f, 1.1f));
                     break;
+                case CustomerKind.Beggar:
+                    // Slow, clingy pleading; each plea swipes an item off the counter (scan it in time to save it).
+                    add = Random.Range(0.08f, 0.12f);
+                    wait = 2.6f;
+                    lines = BeggarLines;
+                    TrySnatchItem();
+                    break;
                 default:
                     add = Random.Range(0.15f, 0.25f);
                     wait = ProvokeInterval;
@@ -258,6 +272,33 @@ public class StoreManager : MonoBehaviour
             if (gauge.AtLimit) wait = Mathf.Min(wait, LimitProvokeInterval);
             yield return new WaitForSeconds(wait);
         }
+    }
+
+    void TrySnatchItem()
+    {
+        var candidates = new List<ItemView>();
+        foreach (var item in activeItems)
+        {
+            if (item != null && item.gameObject.activeInHierarchy && !item.Scanned && !item.Snatching) candidates.Add(item);
+        }
+        if (candidates.Count == 0) return;
+
+        var victim = candidates[Random.Range(0, candidates.Count)];
+        victim.OnStolen += HandleItemStolen;
+        // Slide toward the beggar's cup, hand height
+        Vector3 target = new Vector3(victim.transform.position.x * 0.3f, 1.2f, 2.35f);
+        victim.Snatch(target, SnatchSeconds);
+    }
+
+    void HandleItemStolen(ItemView item)
+    {
+        if (current == null || DayOver || Exploding) return;
+        remaining--;
+        Score = Mathf.Max(0, Score - SnatchPenalty);
+        if (MentalGauge.Instance != null) MentalGauge.Instance.Add(SnatchGaugeBump);
+        Sfx.Play(Sfx.Id.Provoke, 0.7f, 1.2f);
+        Debug.Log("[Store] Item stolen! remaining=" + remaining + " score=" + Score);
+        if (remaining <= 0 && Pay != null) Pay.SetReady(true);
     }
 
     void Provoke(Customer c, float amount, string line)

@@ -27,7 +27,7 @@ public class WeaponProp : MonoBehaviour, IClickable
         w.Build();
         var box = go.AddComponent<BoxCollider>();
         box.center = new Vector3(0f, 0.12f, 0.15f);
-        box.size = new Vector3(0.7f, 0.4f, 0.95f);
+        box.size = new Vector3(0.62f, 0.4f, 0.95f);
         w.col = box;
         w.restRot = go.transform.rotation;
         return w;
@@ -51,6 +51,13 @@ public class WeaponProp : MonoBehaviour, IClickable
                 Prim.Make(PrimitiveType.Cube, t, "Fringe", Palette.Accent, new Vector3(0f, 0.035f, 0.5f), new Vector3(0.4f, 0.04f, 0.26f));
                 break;
             }
+            case WeaponKind.RiceBall:
+                // Onigiri: a rounded white triangle (stacked ellipsoids) with a black seaweed band
+                Prim.Make(PrimitiveType.Sphere, t, "RiceBase", Palette.Wall, new Vector3(0f, 0.13f, 0f), new Vector3(0.42f, 0.26f, 0.3f));
+                Prim.Make(PrimitiveType.Sphere, t, "RiceTop", Palette.Wall, new Vector3(0f, 0.27f, 0f), new Vector3(0.28f, 0.22f, 0.26f));
+                Prim.Make(PrimitiveType.Cube, t, "Nori", Palette.Shadow, new Vector3(0f, 0.08f, 0.01f), new Vector3(0.3f, 0.14f, 0.28f));
+                Prim.Make(PrimitiveType.Sphere, t, "Plum", Palette.Props, new Vector3(0f, 0.3f, -0.12f), Vector3.one * 0.05f);
+                break;
             default: // Umbrella
             {
                 var shaft = Prim.Make(PrimitiveType.Cylinder, t, "Shaft", Palette.Shadow, new Vector3(0f, 0.1f, 0f), new Vector3(0.03f, 0.5f, 0.03f));
@@ -102,6 +109,10 @@ public class WeaponProp : MonoBehaviour, IClickable
                 case WeaponKind.Mop:
                     pos = new Vector3(0.35f * side, 1.45f, 2.1f);
                     rot = Quaternion.Euler(0f, 35f * side, 0f);
+                    break;
+                case WeaponKind.RiceBall:
+                    pos = new Vector3(0f, 1.3f, 2.15f);   // a squishy smack to the face area
+                    rot = Quaternion.Euler(25f, 0f, 0f);
                     break;
                 default:
                     pos = new Vector3(0f, 1.5f, 2.3f);
