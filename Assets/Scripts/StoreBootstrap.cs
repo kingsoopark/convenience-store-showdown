@@ -15,7 +15,10 @@ public class StoreBootstrap : MonoBehaviour
 
         BuildRoom();
         var pay = BuildCounter();
+        BuildBackShelf();
 
+        gameObject.AddComponent<ViewController>();
+        gameObject.AddComponent<IdleTasks>();
         var store = gameObject.AddComponent<StoreManager>();
         store.Pay = pay;
         gameObject.AddComponent<ClickInput>();
@@ -97,6 +100,49 @@ public class StoreBootstrap : MonoBehaviour
         light.color = Color.white;
         light.intensity = 3f;
         light.range = 10f;
+        light.shadows = LightShadows.None;
+    }
+
+    // The clerk's own back shelf: turn around (Space) to restock it.
+    void BuildBackShelf()
+    {
+        Box("RearWall", Palette.Wall, new Vector3(0f, 2.5f, -3.1f), new Vector3(24f, 5f, 0.2f));
+        Box("RearBaseboard", Palette.Shadow, new Vector3(0f, 0.08f, -2.95f), new Vector3(24f, 0.16f, 0.1f));
+        Box("RearShelfBack", Palette.Counter, new Vector3(-0.2f, 1.4f, -2.6f), new Vector3(3.0f, 2.4f, 0.1f));
+
+        Color[] products = { Palette.Props, Palette.ShirtB, Palette.Accent, Palette.ShirtC };
+        float[] boards = { 0.85f, 1.3f, 1.75f };
+        for (int b = 0; b < boards.Length; b++)
+        {
+            float y = boards[b];
+            Box("RearBoard", Palette.CounterTop, new Vector3(-0.2f, y, -2.4f), new Vector3(3.0f, 0.07f, 0.45f));
+            if (b == 1) continue; // the middle board is the one the clerk restocks
+
+            for (int i = 0; i < 6; i++)
+            {
+                float h = 0.28f + 0.07f * (i % 3);
+                Box("RearProduct", products[(i + b) % products.Length],
+                    new Vector3(-1.4f + i * 0.5f, y + 0.035f + h * 0.5f, -2.4f), new Vector3(0.3f, h, 0.28f));
+            }
+        }
+
+        float[] slotX = { -0.8f, -0.2f, 0.4f };
+        foreach (float x in slotX)
+        {
+            ShelfSlot.Create(env, new Vector3(x, 1.335f, -2.4f));
+        }
+
+        Box("Crate", Palette.Shelf, new Vector3(0.85f, 0.5f, -1.5f), new Vector3(1.1f, 1.0f, 0.6f));
+        Box("CrateBand", Palette.Shadow, new Vector3(0.85f, 0.62f, -1.5f), new Vector3(1.12f, 0.08f, 0.62f));
+
+        var lightGo = new GameObject("RearLight");
+        lightGo.transform.SetParent(env, false);
+        lightGo.transform.position = new Vector3(0f, 3.4f, -1.5f);
+        var light = lightGo.AddComponent<Light>();
+        light.type = LightType.Point;
+        light.color = Color.white;
+        light.intensity = 2.5f;
+        light.range = 8f;
         light.shadows = LightShadows.None;
     }
 

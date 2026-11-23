@@ -1,10 +1,17 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-/// <summary>Left click: raycast from the first-person camera and forward to the hit IClickable.</summary>
+/// <summary>
+/// Mouse for the first-person clerk: click (IClickable), drag (IDraggable), scrub with button held (IScrubbable).
+/// </summary>
 public class ClickInput : MonoBehaviour
 {
     Camera cam;
+    IDraggable dragging;
+    Plane dragPlane;
+    Vector3 dragOffset;
+    Vector3 lastScrubPoint;
+    bool hasLastScrub;
 
     void Awake()
     {
@@ -15,19 +22,64 @@ public class ClickInput : MonoBehaviour
     {
         var mouse = Mouse.current;
         if (mouse == null || cam == null) return;
-        if (!mouse.leftButton.wasPressedThisFrame) return;
-
-        var store = StoreManager.Instance;
-        if (store != null && store.DayOver)
-        {
-            store.Restart();
-            return;
-        }
 
         Ray ray = cam.ScreenPointToRay(mouse.position.ReadValue());
-        if (Physics.Raycast(ray, out var hit, 30f) && hit.collider.TryGetComponent<IClickable>(out var clickable))
+
+        if (mouse.leftButton.wasPressedThisFrame)
         {
-            clickable.OnClicked();
+            var store = StoreManager.Instance;
+            if (store != null && store.DayOver)
+            {
+                store.Restart();
+                return;
+            }
+
+            hasLastScrub = false;
+            if (Physics.Raycast(ray, out var hit, 30f))
+            {
+                if (hit.collider.TryGetComponent<IClickable>(out var clickable))
+                {
+                    clickable.OnClicked();
+                }
+                else if (hit.collider.TryGetComponent<IDraggable>(out var draggable) && draggable.CanDrag)
+                {
+                    dragging = draggable;
+                    dragPlane = new Plane(-cam.transform.forward, draggable.Position);
+                    dragOffset = Vector3.zero;
+                    if (dragPlane.Raycast(ray, out float enter))
+                    {
+                        dragOffset = draggable.Position - ray.GetPoint(enter);
+                    }
+                    draggable.OnDragStart();
+                }
+            }
+        }
+
+        if (mouse.leftButton.isPressed)
+        {
+            if (dragging != null)
+            {
+                if (dragPlane.Raycast(ray, out float enter))
+                {
+                    dragging.OnDrag(ray.GetPoint(enter) + dragOffset);
+                }
+            }
+            else if (Physics.Raycast(ray, out var hit, 30f) && hit.collider.TryGetComponent<IScrubbable>(out var scrubbable))
+            {
+                if (hasLastScrub) scrubbable.Scrub(Vector3.Distance(hit.point, lastScrubPoint));
+                lastScrubPoint = hit.point;
+                hasLastScrub = true;
+            }
+            else
+            {
+                hasLastScrub = false;
+            }
+        }
+
+        if (mouse.leftButton.wasReleasedThisFrame && dragging != null)
+        {
+            dragging.OnDragEnd();
+            dragging = null;
         }
     }
 }

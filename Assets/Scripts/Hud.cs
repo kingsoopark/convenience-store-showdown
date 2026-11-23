@@ -10,6 +10,8 @@ public class Hud : MonoBehaviour
     TextMeshProUGUI scoreText;
     TextMeshProUGUI comboText;
     TextMeshProUGUI messageText;
+    TextMeshProUGUI taskText;
+    TextMeshProUGUI hintText;
 
     void Awake()
     {
@@ -29,6 +31,12 @@ public class Hud : MonoBehaviour
         comboText.color = Palette.Props;
         messageText = MakeText("Message", canvasGo.transform, new Vector2(0.5f, 0.5f), Vector2.zero, TextAlignmentOptions.Center, 110f);
         messageText.rectTransform.sizeDelta = new Vector2(1400f, 500f);
+
+        taskText = MakeText("Task", canvasGo.transform, new Vector2(0.5f, 0f), new Vector2(0f, 90f), TextAlignmentOptions.Bottom, 48f);
+        taskText.color = Palette.Counter;
+        taskText.rectTransform.sizeDelta = new Vector2(1500f, 100f);
+        hintText = MakeText("Hint", canvasGo.transform, new Vector2(0f, 0f), new Vector2(40f, 30f), TextAlignmentOptions.BottomLeft, 36f);
+        hintText.rectTransform.sizeDelta = new Vector2(900f, 80f);
     }
 
     static TextMeshProUGUI MakeText(string name, Transform parent, Vector2 anchor, Vector2 pos,
@@ -62,6 +70,8 @@ public class Hud : MonoBehaviour
         int minutes = (int)(m.TimeLeft / 60f);
         int seconds = (int)(m.TimeLeft % 60f);
         dayText.text = "DAY 1";
+        taskText.text = IdleTasks.Instance != null && !m.DayOver ? IdleTasks.Instance.Hint : "";
+        hintText.text = m.DayOver ? "" : "SPACE: TURN AROUND";
         timeText.text = minutes + ":" + seconds.ToString("00");
         scoreText.text = "SCORE " + m.Score;
         comboText.text = m.Combo >= 2 ? "COMBO x" + m.Combo : "";

@@ -17,6 +17,15 @@ public class StoreManager : MonoBehaviour
     public int Served { get; private set; }
     public bool DayOver { get; private set; }
 
+    /// <summary>True when nobody is in the store and the clerk is free for chores.</summary>
+    public bool IsIdle { get { return !DayOver && queue.Count == 0 && current == null; } }
+    public float SecondsToNextCustomer { get { return Mathf.Max(0f, nextSpawn - Time.time); } }
+
+    public void AddScore(int points)
+    {
+        Score += points;
+    }
+
     // First-person set: camera at z=0, counter at z~1.45, the customer being served stands across it.
     static readonly Vector3 SpawnPoint = new Vector3(-9f, 0f, 4.8f);
     static readonly Vector3[] Slots =
@@ -75,7 +84,8 @@ public class StoreManager : MonoBehaviour
         if (queue.Count < Slots.Length && Time.time >= nextSpawn)
         {
             Spawn();
-            nextSpawn = Time.time + Random.Range(2.5f, 4.5f);
+            // Most gaps are short; some are a quiet 8-12 s window for chores (design: idle time capped around 10-15 s).
+            nextSpawn = Time.time + (Random.value < 0.4f ? Random.Range(8f, 12f) : Random.Range(2.5f, 4.5f));
         }
     }
 
@@ -104,6 +114,7 @@ public class StoreManager : MonoBehaviour
     {
         current = c;
         c.checkoutStart = Time.time;
+        if (ViewController.Instance != null) ViewController.Instance.FaceCounter();
         int n = Random.Range(2, 4);
         remaining = n;
         activeItems.Clear();
