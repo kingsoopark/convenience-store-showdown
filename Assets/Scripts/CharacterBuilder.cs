@@ -1,31 +1,36 @@
 using UnityEngine;
 
-/// <summary>Builds a simple outlined cartoon character from primitives. Feet at the parent origin.</summary>
+/// <summary>
+/// Builds a stylized primitive person. Local +Z is the front, feet at the origin, ~1.9 m tall.
+/// Rotate the root 180 degrees on Y to face the first-person camera.
+/// </summary>
 public static class CharacterBuilder
 {
-    public static Transform Build(Transform parent, Color shirt, Color skin, bool isStaff, int order)
+    public static Transform Build(Transform parent, Color shirt, Color skin)
     {
         var root = new GameObject("Body").transform;
         root.SetParent(parent, false);
 
-        var groundShadow = new Color(Palette.Shadow.r, Palette.Shadow.g, Palette.Shadow.b, 0.25f);
-        SpriteFactory.Add(root, "GroundShadow", SpriteFactory.Circle, groundShadow, Vector2.zero, new Vector2(1.7f, 0.35f), order - 1);
+        // Legs (tapered, slightly splayed)
+        Prim.Make(PrimitiveType.Capsule, root, "LegL", Palette.Counter, new Vector3(-0.15f, 0.32f, 0f), new Vector3(0.2f, 0.32f, 0.2f));
+        Prim.Make(PrimitiveType.Capsule, root, "LegR", Palette.Counter, new Vector3(0.15f, 0.32f, 0f), new Vector3(0.2f, 0.32f, 0.2f));
 
-        SpriteFactory.Add(root, "BodyOutline", SpriteFactory.Circle, Palette.Shadow, new Vector2(0f, 1.0f), new Vector2(1.34f, 1.78f), order);
-        SpriteFactory.Add(root, "BodyFill", SpriteFactory.Circle, shirt, new Vector2(0f, 1.0f), new Vector2(1.2f, 1.64f), order + 1);
+        // Torso (egg)
+        Prim.Make(PrimitiveType.Capsule, root, "Torso", shirt, new Vector3(0f, 1.0f, 0f), new Vector3(0.64f, 0.46f, 0.42f));
 
-        SpriteFactory.Add(root, "HeadOutline", SpriteFactory.Circle, Palette.Shadow, new Vector2(0f, 2.25f), new Vector2(1.12f, 1.05f), order + 2);
-        SpriteFactory.Add(root, "HeadFill", SpriteFactory.Circle, skin, new Vector2(0f, 2.25f), new Vector2(1.0f, 0.93f), order + 3);
+        // Arms and hands
+        var armL = Prim.Make(PrimitiveType.Capsule, root, "ArmL", shirt, new Vector3(-0.42f, 1.05f, 0f), new Vector3(0.14f, 0.34f, 0.14f));
+        armL.transform.localRotation = Quaternion.Euler(0f, 0f, -8f);
+        var armR = Prim.Make(PrimitiveType.Capsule, root, "ArmR", shirt, new Vector3(0.42f, 1.05f, 0f), new Vector3(0.14f, 0.34f, 0.14f));
+        armR.transform.localRotation = Quaternion.Euler(0f, 0f, 8f);
+        Prim.Make(PrimitiveType.Sphere, root, "HandL", skin, new Vector3(-0.46f, 0.68f, 0f), Vector3.one * 0.13f);
+        Prim.Make(PrimitiveType.Sphere, root, "HandR", skin, new Vector3(0.46f, 0.68f, 0f), Vector3.one * 0.13f);
 
-        SpriteFactory.Add(root, "EyeL", SpriteFactory.Circle, Palette.Shadow, new Vector2(-0.2f, 2.3f), new Vector2(0.12f, 0.16f), order + 4);
-        SpriteFactory.Add(root, "EyeR", SpriteFactory.Circle, Palette.Shadow, new Vector2(0.2f, 2.3f), new Vector2(0.12f, 0.16f), order + 4);
-        SpriteFactory.Add(root, "Mouth", SpriteFactory.Square, Palette.Shadow, new Vector2(0f, 2.02f), new Vector2(0.26f, 0.05f), order + 4);
-
-        if (isStaff)
-        {
-            SpriteFactory.Add(root, "CapBrim", SpriteFactory.Square, Palette.Staff, new Vector2(0f, 2.62f), new Vector2(1.1f, 0.14f), order + 5);
-            SpriteFactory.Add(root, "Cap", SpriteFactory.Circle, Palette.Staff, new Vector2(0f, 2.68f), new Vector2(0.95f, 0.5f), order + 4);
-        }
+        // Head and face
+        Prim.Make(PrimitiveType.Sphere, root, "Head", skin, new Vector3(0f, 1.72f, 0f), new Vector3(0.54f, 0.5f, 0.5f));
+        Prim.Make(PrimitiveType.Sphere, root, "EyeL", Palette.Shadow, new Vector3(-0.1f, 1.76f, 0.23f), new Vector3(0.07f, 0.09f, 0.05f));
+        Prim.Make(PrimitiveType.Sphere, root, "EyeR", Palette.Shadow, new Vector3(0.1f, 1.76f, 0.23f), new Vector3(0.07f, 0.09f, 0.05f));
+        Prim.Make(PrimitiveType.Cube, root, "Mouth", Palette.Shadow, new Vector3(0f, 1.62f, 0.245f), new Vector3(0.14f, 0.03f, 0.02f));
 
         return root;
     }

@@ -5,7 +5,7 @@ public class PayButton : MonoBehaviour, IClickable
 {
     public System.Action Pressed;
 
-    SpriteRenderer face;
+    Renderer face;
     bool ready;
 
     public static PayButton Create(Transform parent, Vector3 pos)
@@ -14,20 +14,22 @@ public class PayButton : MonoBehaviour, IClickable
         go.transform.SetParent(parent, false);
         go.transform.position = pos;
         var pb = go.AddComponent<PayButton>();
+        var t = go.transform;
 
-        SpriteFactory.Add(go.transform, "Outline", SpriteFactory.Square, Palette.Shadow, Vector2.zero, new Vector2(1.3f, 0.9f), 61);
-        pb.face = SpriteFactory.Add(go.transform, "Face", SpriteFactory.Square, Palette.Shelf, Vector2.zero, new Vector2(1.16f, 0.76f), 62);
-        SpriteFactory.Add(go.transform, "Screen", SpriteFactory.Square, Palette.Shadow, new Vector2(0f, 0.12f), new Vector2(0.8f, 0.3f), 63);
+        Prim.Make(PrimitiveType.Cube, t, "Base", Palette.Shadow, new Vector3(0f, 0.03f, 0f), new Vector3(0.4f, 0.06f, 0.3f));
+        pb.face = Prim.Make(PrimitiveType.Cube, t, "Face", Palette.Shelf, new Vector3(0f, 0.09f, 0f), new Vector3(0.34f, 0.06f, 0.24f)).GetComponent<Renderer>();
+        Prim.Make(PrimitiveType.Cube, t, "Screen", Palette.Shadow, new Vector3(0f, 0.125f, 0.07f), new Vector3(0.26f, 0.01f, 0.08f));
 
-        var col = go.AddComponent<BoxCollider2D>();
-        col.size = new Vector2(1.3f, 0.9f);
+        var col = go.AddComponent<BoxCollider>();
+        col.center = new Vector3(0f, 0.08f, 0f);
+        col.size = new Vector3(0.45f, 0.2f, 0.35f);
         return pb;
     }
 
     public void SetReady(bool value)
     {
         ready = value;
-        if (face != null) face.color = ready ? Palette.Accent : Palette.Shelf;
+        if (face != null) face.sharedMaterial = Mats.Get(ready ? Palette.Accent : Palette.Shelf);
         if (!ready) transform.localScale = Vector3.one;
     }
 
@@ -35,7 +37,7 @@ public class PayButton : MonoBehaviour, IClickable
     {
         if (ready)
         {
-            transform.localScale = Vector3.one * (1f + 0.06f * Mathf.Sin(Time.time * 9f));
+            transform.localScale = Vector3.one * (1f + 0.08f * Mathf.Sin(Time.time * 9f));
         }
     }
 

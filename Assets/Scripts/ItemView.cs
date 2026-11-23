@@ -7,37 +7,36 @@ public class ItemView : MonoBehaviour, IClickable
     public bool Scanned { get; private set; }
     public System.Action<ItemView> OnScanned;
 
-    BoxCollider2D col;
+    BoxCollider col;
 
     public static ItemView Create(Transform parent, int kind, Vector3 pos)
     {
         var go = new GameObject("Item");
         go.transform.SetParent(parent, false);
         go.transform.position = pos;
+        go.transform.localScale = Vector3.zero;
         var iv = go.AddComponent<ItemView>();
         var t = go.transform;
 
         switch (kind % 3)
         {
             case 0: // rice ball
-                SpriteFactory.Add(t, "Outline", SpriteFactory.Circle, Palette.Shadow, Vector2.zero, new Vector2(0.95f, 0.95f), 61);
-                SpriteFactory.Add(t, "Body", SpriteFactory.Circle, Palette.Props, Vector2.zero, new Vector2(0.8f, 0.8f), 62);
-                SpriteFactory.Add(t, "Band", SpriteFactory.Square, Palette.Shadow, new Vector2(0f, -0.18f), new Vector2(0.6f, 0.16f), 63);
+                Prim.Make(PrimitiveType.Sphere, t, "Body", Palette.Props, new Vector3(0f, 0.12f, 0f), new Vector3(0.26f, 0.22f, 0.26f));
+                Prim.Make(PrimitiveType.Cube, t, "Band", Palette.Shadow, new Vector3(0f, 0.07f, 0f), new Vector3(0.2f, 0.05f, 0.27f));
                 break;
             case 1: // bottle
-                SpriteFactory.Add(t, "Outline", SpriteFactory.Square, Palette.Shadow, Vector2.zero, new Vector2(0.55f, 1.05f), 61);
-                SpriteFactory.Add(t, "Body", SpriteFactory.Square, Palette.ShirtB, Vector2.zero, new Vector2(0.45f, 0.95f), 62);
-                SpriteFactory.Add(t, "Cap", SpriteFactory.Square, Palette.Accent, new Vector2(0f, 0.55f), new Vector2(0.28f, 0.2f), 63);
+                Prim.Make(PrimitiveType.Capsule, t, "Body", Palette.ShirtB, new Vector3(0f, 0.2f, 0f), new Vector3(0.13f, 0.2f, 0.13f));
+                Prim.Make(PrimitiveType.Sphere, t, "Cap", Palette.Accent, new Vector3(0f, 0.43f, 0f), Vector3.one * 0.09f);
                 break;
             default: // cup noodle
-                SpriteFactory.Add(t, "Outline", SpriteFactory.Square, Palette.Shadow, Vector2.zero, new Vector2(0.95f, 0.85f), 61);
-                SpriteFactory.Add(t, "Body", SpriteFactory.Square, Palette.Accent, Vector2.zero, new Vector2(0.85f, 0.75f), 62);
-                SpriteFactory.Add(t, "Lid", SpriteFactory.Square, Palette.Shadow, new Vector2(0f, 0.42f), new Vector2(0.95f, 0.18f), 63);
+                Prim.Make(PrimitiveType.Cylinder, t, "Body", Palette.Accent, new Vector3(0f, 0.1f, 0f), new Vector3(0.2f, 0.1f, 0.2f));
+                Prim.Make(PrimitiveType.Cylinder, t, "Lid", Palette.Shadow, new Vector3(0f, 0.21f, 0f), new Vector3(0.22f, 0.015f, 0.22f));
                 break;
         }
 
-        iv.col = go.AddComponent<BoxCollider2D>();
-        iv.col.size = new Vector2(1f, 1.1f);
+        iv.col = go.AddComponent<BoxCollider>();
+        iv.col.center = new Vector3(0f, 0.2f, 0f);
+        iv.col.size = new Vector3(0.4f, 0.45f, 0.4f);
         return iv;
     }
 
@@ -81,7 +80,7 @@ public class ItemView : MonoBehaviour, IClickable
             t += Time.deltaTime;
             float k = Mathf.Clamp01(t / dur);
             transform.localScale = Vector3.one * Mathf.Lerp(1.3f, 0f, k * k);
-            transform.position = start + Vector3.up * 0.6f * k;
+            transform.position = start + Vector3.up * 0.35f * k;
             yield return null;
         }
         gameObject.SetActive(false);

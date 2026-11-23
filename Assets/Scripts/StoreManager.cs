@@ -17,18 +17,20 @@ public class StoreManager : MonoBehaviour
     public int Served { get; private set; }
     public bool DayOver { get; private set; }
 
-    static readonly Vector3 SpawnPoint = new Vector3(-10.5f, -3.2f, 0f);
+    // First-person set: camera at z=0, counter at z~1.45, the customer being served stands across it.
+    static readonly Vector3 SpawnPoint = new Vector3(-9f, 0f, 4.8f);
     static readonly Vector3[] Slots =
     {
-        new Vector3(-1.6f, -3.2f, 0f),
-        new Vector3(-4.0f, -3.2f, 0f),
-        new Vector3(-6.4f, -3.2f, 0f)
+        new Vector3(0f, 0f, 2.7f),
+        new Vector3(-1.8f, 0f, 3.9f),
+        new Vector3(-3.4f, 0f, 5.0f)
     };
+    static readonly Vector3 ExitPoint = new Vector3(9f, 0f, 2.7f);
     static readonly Vector3[] ItemSpots =
     {
-        new Vector3(0.2f, -0.25f, 0f),
-        new Vector3(1.4f, -0.25f, 0f),
-        new Vector3(2.6f, -0.25f, 0f)
+        new Vector3(-0.9f, 1.07f, 1.3f),
+        new Vector3(-0.35f, 1.07f, 1.3f),
+        new Vector3(0.2f, 1.07f, 1.3f)
     };
 
     readonly List<Customer> queue = new List<Customer>();
@@ -81,8 +83,9 @@ public class StoreManager : MonoBehaviour
     {
         var go = new GameObject("Customer");
         go.transform.position = SpawnPoint;
+        go.transform.rotation = Quaternion.Euler(0f, 180f, 0f); // face the clerk (camera)
         var c = go.AddComponent<Customer>();
-        var body = CharacterBuilder.Build(go.transform, Palette.RandomShirt(), Palette.RandomSkin(), false, 20);
+        var body = CharacterBuilder.Build(go.transform, Palette.RandomShirt(), Palette.RandomSkin());
         body.gameObject.AddComponent<Wobble>();
         c.Arrived += OnArrived;
         queue.Add(c);
@@ -140,7 +143,7 @@ public class StoreManager : MonoBehaviour
 
         current = null;
         queue.RemoveAt(0);
-        c.Leave(new Vector3(c.transform.position.x, -7.5f, 0f));
+        c.Leave(ExitPoint);
         for (int i = 0; i < queue.Count; i++)
         {
             queue[i].WalkTo(Slots[i]);

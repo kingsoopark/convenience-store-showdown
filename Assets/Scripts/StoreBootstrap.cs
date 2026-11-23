@@ -1,21 +1,20 @@
 using UnityEngine;
+using UnityEngine.Rendering;
 
-/// <summary>Builds the store set (backdrop, counter, staff, POS) and starts the day. Week 1 prototype scene.</summary>
+/// <summary>Builds the first-person store set (camera, room, counter, lights, POS) and starts the day.</summary>
 public class StoreBootstrap : MonoBehaviour
 {
     Transform env;
 
     void Awake()
     {
-        var cam = Camera.main;
-        if (cam != null) cam.backgroundColor = Palette.Wall;
+        SetupCameraAndLight();
 
         env = new GameObject("Environment").transform;
         env.SetParent(transform, false);
 
-        BuildBackdrop();
+        BuildRoom();
         var pay = BuildCounter();
-        BuildStaff();
 
         var store = gameObject.AddComponent<StoreManager>();
         store.Pay = pay;
@@ -23,51 +22,89 @@ public class StoreBootstrap : MonoBehaviour
         gameObject.AddComponent<Hud>();
     }
 
-    void Block(string name, float x, float y, float w, float h, Color color, int order)
+    void SetupCameraAndLight()
     {
-        SpriteFactory.Add(env, name, SpriteFactory.Square, color, new Vector2(x, y), new Vector2(w, h), order);
+        // First-person: the camera is the clerk's eyes behind the counter.
+        var cam = Camera.main;
+        if (cam != null)
+        {
+            cam.transform.position = new Vector3(0f, 1.6f, 0f);
+            cam.transform.rotation = Quaternion.Euler(9f, 0f, 0f);
+            cam.fieldOfView = 60f;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = Palette.Sky;
+        }
+
+        // Flat fluorescent mood: bright even ambient, one soft key from above.
+        RenderSettings.skybox = null;
+        RenderSettings.ambientMode = AmbientMode.Flat;
+        RenderSettings.ambientLight = Color.Lerp(Palette.Wall, Color.white, 0.2f) * 0.85f;
+
+        var lights = FindObjectsByType<Light>(FindObjectsSortMode.None);
+        foreach (var l in lights)
+        {
+            if (l.type != LightType.Directional) continue;
+            l.color = Color.white;
+            l.intensity = 0.7f;
+            l.shadows = LightShadows.Soft;
+            l.transform.rotation = Quaternion.Euler(55f, -25f, 0f);
+        }
     }
 
-    void BuildBackdrop()
+    GameObject Box(string name, Color color, Vector3 pos, Vector3 scale)
     {
-        Block("Wall", 0f, 2f, 22f, 7f, Palette.Wall, 0);
-        Block("Floor", 0f, -3.25f, 22f, 3.5f, Palette.Floor, 0);
-        Block("Baseboard", 0f, -1.5f, 22f, 0.18f, Palette.Shadow, 1);
+        return Prim.Make(PrimitiveType.Cube, env, name, color, pos, scale);
+    }
+
+    void BuildRoom()
+    {
+        Box("Floor", Palette.Floor, new Vector3(0f, -0.1f, 3f), new Vector3(24f, 0.2f, 14f));
+        Box("BackWall", Palette.Wall, new Vector3(0f, 2.5f, 7.2f), new Vector3(24f, 5f, 0.2f));
+        Box("Baseboard", Palette.Shadow, new Vector3(0f, 0.08f, 7.05f), new Vector3(24f, 0.16f, 0.1f));
 
         // Window: the light story (dark night outside, bright store inside)
-        Block("WindowFrame", -3.5f, 2.2f, 5.0f, 2.7f, Palette.Shadow, 2);
-        Block("Window", -3.5f, 2.2f, 4.7f, 2.4f, Palette.Sky, 3);
-        Block("WindowBar", -3.5f, 2.2f, 0.12f, 2.4f, Palette.Shadow, 4);
-        SpriteFactory.Add(env, "Moon", SpriteFactory.Circle, Palette.Accent, new Vector2(-2.2f, 2.9f), new Vector2(0.5f, 0.5f), 4);
+        Box("WindowFrame", Palette.Shadow, new Vector3(-5.2f, 2.5f, 7.05f), new Vector3(2.7f, 1.8f, 0.08f));
+        Box("Window", Palette.Sky, new Vector3(-5.2f, 2.5f, 7.0f), new Vector3(2.5f, 1.6f, 0.06f));
+        Box("WindowBar", Palette.Shadow, new Vector3(-5.2f, 2.5f, 6.95f), new Vector3(0.08f, 1.6f, 0.05f));
+        Prim.Make(PrimitiveType.Sphere, env, "Moon", Palette.Accent, new Vector3(-4.5f, 2.9f, 6.9f), Vector3.one * 0.35f);
 
-        // Back shelf with products
+        // Back shelves with products
         Color[] products = { Palette.Props, Palette.ShirtB, Palette.Accent, Palette.ShirtC };
-        float[] rows = { 1.4f, 2.7f };
-        foreach (float row in rows)
+        float[] xs = { -2.2f, 2.2f };
+        float[] boards = { 0.8f, 1.5f, 2.2f };
+        foreach (float x in xs)
         {
-            Block("ShelfBoard", 5.6f, row, 5.2f, 0.14f, Palette.Counter, 2);
-            for (int i = 0; i < 8; i++)
+            Box("ShelfBack", Palette.Counter, new Vector3(x, 1.4f, 7.0f), new Vector3(3.2f, 2.8f, 0.1f));
+            foreach (float y in boards)
             {
-                float h = 0.5f + 0.15f * (i % 3);
-                Block("Product", 3.4f + i * 0.6f, row + 0.07f + h * 0.5f, 0.45f, h, products[i % products.Length], 3);
+                Box("ShelfBoard", Palette.CounterTop, new Vector3(x, y, 6.85f), new Vector3(3.2f, 0.07f, 0.4f));
+                for (int i = 0; i < 7; i++)
+                {
+                    float h = 0.28f + 0.07f * (i % 3);
+                    Box("Product", products[(i + (int)(y * 3f)) % products.Length],
+                        new Vector3(x - 1.35f + i * 0.45f, y + 0.035f + h * 0.5f, 6.85f), new Vector3(0.3f, h, 0.28f));
+                }
             }
         }
+
+        // Ceiling fluorescent strip and its light
+        Box("LightStrip", Color.white, new Vector3(0f, 3.9f, 3f), new Vector3(2.6f, 0.06f, 0.3f));
+        var lightGo = new GameObject("CeilingLight");
+        lightGo.transform.SetParent(env, false);
+        lightGo.transform.position = new Vector3(0f, 3.6f, 3f);
+        var light = lightGo.AddComponent<Light>();
+        light.type = LightType.Point;
+        light.color = Color.white;
+        light.intensity = 3f;
+        light.range = 10f;
+        light.shadows = LightShadows.None;
     }
 
     PayButton BuildCounter()
     {
-        Block("CounterBody", 3f, -1.6f, 7.2f, 1.9f, Palette.Counter, 50);
-        Block("CounterTop", 3f, -0.65f, 7.2f, 0.22f, Palette.CounterTop, 51);
-        Block("CounterEdge", 3f, -0.78f, 7.2f, 0.05f, Palette.Shadow, 52);
-        return PayButton.Create(env, new Vector3(4.2f, -0.2f, 0f));
-    }
-
-    void BuildStaff()
-    {
-        var staff = new GameObject("Staff").transform;
-        staff.SetParent(env, false);
-        staff.position = new Vector3(5.4f, -2.0f, 0f);
-        var body = CharacterBuilder.Build(staff, Palette.Staff, Palette.Skin, true, 20);
-        body.gameObject.AddComponent<Wobble>();
+        Box("CounterBody", Palette.Counter, new Vector3(0f, 0.5f, 1.45f), new Vector3(8f, 1.0f, 1.3f));
+        Box("CounterTop", Palette.CounterTop, new Vector3(0f, 1.03f, 1.45f), new Vector3(8.2f, 0.07f, 1.4f));
+        Box("CounterEdge", Palette.Shadow, new Vector3(0f, 1.0f, 0.78f), new Vector3(8.2f, 0.04f, 0.04f));
+        return PayButton.Create(env, new Vector3(1.0f, 1.07f, 1.3f));
     }
 }

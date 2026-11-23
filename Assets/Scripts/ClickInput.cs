@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-/// <summary>Left click: pick the 2D collider under the cursor and forward to its IClickable.</summary>
+/// <summary>Left click: raycast from the first-person camera and forward to the hit IClickable.</summary>
 public class ClickInput : MonoBehaviour
 {
     Camera cam;
@@ -24,9 +24,8 @@ public class ClickInput : MonoBehaviour
             return;
         }
 
-        Vector2 world = cam.ScreenToWorldPoint(mouse.position.ReadValue());
-        var hit = Physics2D.OverlapPoint(world);
-        if (hit != null && hit.TryGetComponent<IClickable>(out var clickable))
+        Ray ray = cam.ScreenPointToRay(mouse.position.ReadValue());
+        if (Physics.Raycast(ray, out var hit, 30f) && hit.collider.TryGetComponent<IClickable>(out var clickable))
         {
             clickable.OnClicked();
         }
