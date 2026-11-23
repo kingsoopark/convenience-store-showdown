@@ -17,6 +17,7 @@ public static class CharacterBuilder
             case CustomerKind.Thrower: shirt = Palette.Staff; break;    // cash green
             case CustomerKind.Beggar: shirt = Palette.Shelf; break;     // worn gray rags
             case CustomerKind.Drunk: shirt = Palette.Counter; break;    // rumpled navy shirt
+            case CustomerKind.NewBill: shirt = Palette.ShirtB; break;   // crisp sky-blue dress shirt
         }
 
         var root = new GameObject("Body").transform;
@@ -64,6 +65,9 @@ public static class CharacterBuilder
             case CustomerKind.Drunk:
                 AddDrunk(root, skin);
                 break;
+            case CustomerKind.NewBill:
+                AddNewBill(root);
+                break;
         }
 
         return root;
@@ -95,6 +99,29 @@ public static class CharacterBuilder
         Prim.Make(PrimitiveType.Cube, root, "Crumb1", Palette.SkinB, new Vector3(-0.07f, 1.57f, 0.245f), Vector3.one * 0.03f);
         Prim.Make(PrimitiveType.Cube, root, "Crumb2", Palette.SkinB, new Vector3(0.09f, 1.54f, 0.25f), Vector3.one * 0.03f);
         Prim.Make(PrimitiveType.Cube, root, "Crumb3", Palette.Props, new Vector3(0.0f, 1.5f, 0.255f), Vector3.one * 0.035f);
+    }
+
+    // Slicked side-part hair, a pencil mustache, a bow tie, one skeptical brow, and a crisp note held up to the light
+    static void AddNewBill(Transform root)
+    {
+        Prim.Make(PrimitiveType.Sphere, root, "Hair", Palette.Shadow, new Vector3(-0.03f, 1.93f, -0.03f), new Vector3(0.56f, 0.3f, 0.52f));
+        Prim.Make(PrimitiveType.Cube, root, "Part", Palette.Wall, new Vector3(0.12f, 2.0f, 0.1f), new Vector3(0.02f, 0.14f, 0.02f));
+        Prim.Make(PrimitiveType.Cube, root, "Mustache", Palette.Shadow, new Vector3(0f, 1.655f, 0.25f), new Vector3(0.2f, 0.025f, 0.03f));
+
+        // One brow raised, the other flat (skeptical)
+        var browL = Prim.Make(PrimitiveType.Cube, root, "BrowL", Palette.Shadow, new Vector3(-0.1f, 1.875f, 0.235f), new Vector3(0.15f, 0.03f, 0.03f));
+        browL.transform.localRotation = Quaternion.Euler(0f, 0f, 16f);
+        Prim.Make(PrimitiveType.Cube, root, "BrowR", Palette.Shadow, new Vector3(0.1f, 1.84f, 0.235f), new Vector3(0.15f, 0.03f, 0.03f));
+
+        // Bow tie
+        Prim.Make(PrimitiveType.Sphere, root, "BowL", Palette.Props, new Vector3(-0.07f, 1.4f, 0.2f), new Vector3(0.1f, 0.07f, 0.05f));
+        Prim.Make(PrimitiveType.Sphere, root, "BowR", Palette.Props, new Vector3(0.07f, 1.4f, 0.2f), new Vector3(0.1f, 0.07f, 0.05f));
+        Prim.Make(PrimitiveType.Sphere, root, "BowKnot", Palette.Shadow, new Vector3(0f, 1.4f, 0.215f), Vector3.one * 0.045f);
+
+        // A bright banknote held up in the right hand
+        var note = Prim.Make(PrimitiveType.Cube, root, "HeldNote", Palette.Staff, new Vector3(0.46f, 0.95f, 0.22f), new Vector3(0.22f, 0.3f, 0.01f));
+        note.transform.localRotation = Quaternion.Euler(0f, 0f, 12f);
+        Prim.Make(PrimitiveType.Cube, root, "HeldNoteStrip", Palette.Wall, new Vector3(0.47f, 0.95f, 0.228f), new Vector3(0.03f, 0.28f, 0.006f));
     }
 
     // Heavy eyelids, a big red nose, a loosened collar and a green bottle

@@ -52,7 +52,7 @@ public class Hud : MonoBehaviour
         BuildPatienceBar(canvasGo.transform);
 
         centerText = MakeText("Center", canvasGo.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -170f), TextAlignmentOptions.Center, 84f);
-        centerText.rectTransform.sizeDelta = new Vector2(1600f, 320f);
+        centerText.rectTransform.sizeDelta = new Vector2(1850f, 320f);
         explodeText = MakeText("Explode", canvasGo.transform, new Vector2(0.5f, 0f), new Vector2(0f, 200f), TextAlignmentOptions.Bottom, 72f);
         explodeText.color = Palette.Props;
         explodeText.rectTransform.sizeDelta = new Vector2(1200f, 110f);
@@ -143,7 +143,8 @@ public class Hud : MonoBehaviour
         int minutes = (int)(m.TimeLeft / 60f);
         int seconds = (int)(m.TimeLeft % 60f);
         dayText.text = StoreManager.DayNumber + "일차";
-        taskText.text = IdleTasks.Instance != null && !m.DayOver ? IdleTasks.Instance.Hint : "";
+        taskText.text = m.DayOver ? ""
+            : (m.ChangePhase ? "빳빳한 신권을 골라 주세요!" : (IdleTasks.Instance != null ? IdleTasks.Instance.Hint : ""));
         hintText.text = m.DayOver ? "" : "스페이스: 뒤돌아보기";
 
         var explosion = ExplosionController.Instance;

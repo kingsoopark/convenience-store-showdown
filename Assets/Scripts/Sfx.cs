@@ -11,7 +11,7 @@ public static class Sfx
     public enum Id
     {
         Scan, Pay, Provoke, Spill, Bill, Select, HitPos, HitMop, HitUmbrella,
-        Finisher, Boom, Star, Place, Turn, Wipe, Hum, HitRice, HitNoodle, Crash
+        Finisher, Boom, Star, Place, Turn, Wipe, Hum, HitRice, HitNoodle, Crash, HitMilk
     }
 
     const int SampleRate = 44100;
@@ -156,6 +156,14 @@ public static class Sfx
                     float thud = 0.7f * Sine(Mathf.Lerp(140f, 70f, Mathf.Clamp01(t / 0.15f)), t) * Env(t, 0.002f, 0.07f);
                     float squish = 0.18f * Noise() * Env(t, 0.004f, 0.05f);
                     return thud + squish;
+                });
+            case Id.HitMilk:
+                return Make("HitMilk", 0.2f, t =>
+                {
+                    // a hollow glass "tonk" with a little slosh
+                    float tonk = 0.55f * Sine(Mathf.Lerp(620f, 380f, Mathf.Clamp01(t / 0.12f)), t) * Env(t, 0.001f, 0.05f);
+                    float slosh = 0.15f * Noise() * Env(t, 0.01f, 0.06f);
+                    return tonk + slosh;
                 });
             case Id.HitNoodle:
                 return Make("HitNoodle", 0.26f, t =>

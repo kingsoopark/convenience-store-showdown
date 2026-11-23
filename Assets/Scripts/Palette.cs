@@ -21,6 +21,7 @@ public static class Palette
     public static readonly Color Shelf = Hex("#BFC9C5");
     public static readonly Color ShirtB = Hex("#6FA8DC");
     public static readonly Color ShirtC = Hex("#B39DDB");
+    public static readonly Color Milk = Hex("#FFF0A6");
 
     static readonly Color[] Shirts = { Props, ShirtB, ShirtC, Accent };
     static readonly Color[] Skins = { Skin, SkinB };

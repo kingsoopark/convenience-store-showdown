@@ -51,6 +51,7 @@ public class StoreManager : MonoBehaviour
     public void BeginExplosion()
     {
         Exploding = true;
+        CancelChange();
         foreach (var item in activeItems)
         {
             if (item != null) Destroy(item.gameObject);
@@ -127,6 +128,21 @@ public class StoreManager : MonoBehaviour
     {
         "딸꾹! 한 잔 더!", "내가 누군 줄 알아~ 딸꾹", "여기 어디야~?", "야~ 한잔하자~", "으헤헤헤헤", "비틀비틀~"
     };
+    static readonly string[] NewBillLines =
+    {
+        "신권으로 거슬러 주세요!", "접힌 돈은 싫어요!", "빳빳한 걸로요!"
+    };
+    static readonly string[] NewBillChangeLines =
+    {
+        "더 새 돈으로요!", "구겨진 건 안 받아요!", "한 번 더 찾아봐요!", "신권 없어요?"
+    };
+
+    // New-bill customer: after paying, a tray of change appears and the crisp note must be picked.
+    ChangeTray tray;
+    bool changePhase;
+    bool changeDone;
+    public bool ChangePhase { get { return changePhase; } }
+
     const float SnatchSeconds = 1.4f;
     const int SnatchPenalty = 30;
     const float SnatchGaugeBump = 0.1f;
@@ -185,7 +201,7 @@ public class StoreManager : MonoBehaviour
         CustomerKind kind = CustomerKind.Normal;
         if (rude)
         {
-            kind = rudeSpawned < 5 ? (CustomerKind)(rudeSpawned + 1) : (CustomerKind)Random.Range(1, 6);
+            kind = rudeSpawned < 6 ? (CustomerKind)(rudeSpawned + 1) : (CustomerKind)Random.Range(1, 7);
             rudeSpawned++;
         }
         var body = CharacterBuilder.Build(go.transform, Palette.RandomShirt(), Palette.RandomSkin(), kind);
@@ -257,6 +273,12 @@ public class StoreManager : MonoBehaviour
                     lines = ThrowerLines;
                     MoneyBill.Spray(c.transform.position + new Vector3(0f, 1.3f, -0.3f), 5);
                     Sfx.Play(Sfx.Id.Bill, 0.9f, Random.Range(0.95f, 1.1f));
+                    break;
+                case CustomerKind.NewBill:
+                    // Fussy about the change: nags while scanning, then faster once the change tray is out.
+                    add = Random.Range(0.08f, 0.12f);
+                    wait = changePhase ? 1.5f : 2.2f;
+                    lines = changePhase ? NewBillChangeLines : NewBillLines;
                     break;
                 case CustomerKind.Drunk:
                     // Unpredictable: gaps of 0.5-3.4 s, mostly small jabs with the odd sudden big one,
@@ -353,6 +375,50 @@ public class StoreManager : MonoBehaviour
     {
         if (current == null || remaining > 0 || DayOver || Exploding) return;
 
+        // The picky customer wants crisp new-bill change first: put out the tray instead of finishing the sale.
+        if (current.Kind == CustomerKind.NewBill && !changeDone)
+        {
+            BeginChange();
+            return;
+        }
+        FinishCheckout();
+    }
+
+    void BeginChange()
+    {
+        changePhase = true;
+        tray = ChangeTray.Create(itemRoot);
+        tray.Success += OnChangeSuccess;
+        tray.Wrong += OnChangeWrong;
+        Debug.Log("[Store] Change tray out: pick the crisp new bill");
+    }
+
+    void OnChangeSuccess()
+    {
+        if (current == null || Exploding || DayOver) return;
+        Sfx.Play(Sfx.Id.Pay);
+        changeDone = true;
+        CancelChange(keepDone: true);
+        FinishCheckout();
+    }
+
+    void OnChangeWrong(ChangeBill bill)
+    {
+        if (current == null || Exploding || DayOver) return;
+        Provoke(current, 0.1f, "그거 말고요!");
+    }
+
+    void CancelChange(bool keepDone = false)
+    {
+        if (tray != null) Destroy(tray.gameObject);
+        tray = null;
+        changePhase = false;
+        if (!keepDone) changeDone = false;
+    }
+
+    void FinishCheckout()
+    {
+        changeDone = false;
         var c = current;
         float seconds = Time.time - c.checkoutStart;
         if (seconds <= FastCheckoutSeconds) Combo++; else Combo = 0;

@@ -5,5 +5,6 @@ public enum WeaponKind
     Mop,
     Umbrella,
     RiceBall,
-    CupNoodle
+    CupNoodle,
+    BananaMilk
 }

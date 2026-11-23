@@ -27,7 +27,7 @@ public class WeaponProp : MonoBehaviour, IClickable
         w.Build();
         var box = go.AddComponent<BoxCollider>();
         box.center = new Vector3(0f, 0.12f, 0.15f);
-        box.size = new Vector3(0.56f, 0.4f, 0.95f);
+        box.size = new Vector3(0.5f, 0.4f, 0.95f);
         w.col = box;
         w.restRot = go.transform.rotation;
         return w;
@@ -65,6 +65,14 @@ public class WeaponProp : MonoBehaviour, IClickable
                 Prim.Make(PrimitiveType.Cylinder, t, "Lid", Palette.Wall, new Vector3(0f, 0.285f, 0f), new Vector3(0.33f, 0.012f, 0.33f));
                 Prim.Make(PrimitiveType.Sphere, t, "Steam1", Palette.Wall, new Vector3(0.04f, 0.38f, 0f), Vector3.one * 0.09f);
                 Prim.Make(PrimitiveType.Sphere, t, "Steam2", Palette.Wall, new Vector3(-0.03f, 0.46f, 0.02f), Vector3.one * 0.07f);
+                break;
+            case WeaponKind.BananaMilk:
+                // Squat pale-yellow jar with a white foil lid and a pink straw
+                Prim.Make(PrimitiveType.Cylinder, t, "Jar", Palette.Milk, new Vector3(0f, 0.17f, 0f), new Vector3(0.3f, 0.17f, 0.3f));
+                Prim.Make(PrimitiveType.Cylinder, t, "Label", Palette.Accent, new Vector3(0f, 0.16f, 0f), new Vector3(0.315f, 0.06f, 0.315f));
+                Prim.Make(PrimitiveType.Cylinder, t, "Foil", Palette.Wall, new Vector3(0f, 0.345f, 0f), new Vector3(0.31f, 0.012f, 0.31f));
+                var straw = Prim.Make(PrimitiveType.Cylinder, t, "Straw", Palette.Props, new Vector3(0.06f, 0.46f, 0f), new Vector3(0.025f, 0.12f, 0.025f));
+                straw.transform.localRotation = Quaternion.Euler(0f, 0f, -18f);
                 break;
             default: // Umbrella
             {
@@ -125,6 +133,10 @@ public class WeaponProp : MonoBehaviour, IClickable
                 case WeaponKind.CupNoodle:
                     pos = new Vector3(0f, 1.6f, 2.15f);   // tipped over the head, pouring hot broth
                     rot = Quaternion.Euler(0f, 0f, 70f);
+                    break;
+                case WeaponKind.BananaMilk:
+                    pos = new Vector3(0f, 1.45f, 2.15f);  // thrown straight at the face as "change"
+                    rot = Quaternion.Euler(-35f, 0f, 15f);
                     break;
                 default:
                     pos = new Vector3(0f, 1.5f, 2.3f);
