@@ -25,9 +25,10 @@ public class MoneyBill : MonoBehaviour
             var bill = Make(origin, i % 3 == 0);
             bill.mode = Mode.Thrown;
             // Aim at the clerk's eyes with some spread; arrive in about 0.6 s.
-            Vector3 target = cam.transform.position + cam.transform.forward * 0.55f
-                             + cam.transform.right * Random.Range(-0.7f, 0.7f)
-                             + cam.transform.up * Random.Range(-0.4f, 0.4f);
+            // Fluttering in front of the lens at arm's length: reads as banknotes, not green walls.
+            Vector3 target = cam.transform.position + cam.transform.forward * 1.35f
+                             + cam.transform.right * Random.Range(-0.8f, 0.8f)
+                             + cam.transform.up * Random.Range(-0.35f, 0.35f);
             bill.velocity = (target - origin) / 0.6f;
             bill.life = Random.Range(2.0f, 2.8f);
         }
@@ -47,7 +48,7 @@ public class MoneyBill : MonoBehaviour
     static MoneyBill Make(Vector3 origin, bool gold)
     {
         var go = Prim.Make(PrimitiveType.Cube, null, "Bill", gold ? Palette.Accent : Palette.Staff, origin,
-            new Vector3(0.34f, 0.012f, 0.17f));
+            new Vector3(0.16f, 0.008f, 0.08f));
         var bill = go.AddComponent<MoneyBill>();
         bill.spin = Random.insideUnitSphere * 540f;
         bill.phase = Random.value * 6.28f;

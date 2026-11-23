@@ -39,10 +39,15 @@ public class Hud : MonoBehaviour
         messageText.rectTransform.sizeDelta = new Vector2(1400f, 500f);
 
         taskText = MakeText("Task", canvasGo.transform, new Vector2(0.5f, 0f), new Vector2(0f, 90f), TextAlignmentOptions.Bottom, 48f);
-        taskText.color = Palette.Counter;
+        taskText.color = Palette.Wall;
+        taskText.outlineColor = (Color32)Palette.Shadow;
+        taskText.outlineWidth = 0.32f;
         taskText.rectTransform.sizeDelta = new Vector2(1500f, 100f);
         hintText = MakeText("Hint", canvasGo.transform, new Vector2(0f, 0f), new Vector2(40f, 30f), TextAlignmentOptions.BottomLeft, 36f);
         hintText.rectTransform.sizeDelta = new Vector2(900f, 80f);
+        hintText.color = Palette.Wall;
+        hintText.outlineColor = (Color32)Palette.Shadow;
+        hintText.outlineWidth = 0.32f;
 
         BuildPatienceBar(canvasGo.transform);
 
@@ -106,7 +111,7 @@ public class Hud : MonoBehaviour
         rootGo.SetActive(false);
     }
 
-    static TextMeshProUGUI MakeText(string name, Transform parent, Vector2 anchor, Vector2 pos,
+    public static TextMeshProUGUI MakeText(string name, Transform parent, Vector2 anchor, Vector2 pos,
         TextAlignmentOptions align, float size)
     {
         var go = new GameObject(name);
@@ -136,7 +141,7 @@ public class Hud : MonoBehaviour
 
         int minutes = (int)(m.TimeLeft / 60f);
         int seconds = (int)(m.TimeLeft % 60f);
-        dayText.text = "DAY 1";
+        dayText.text = "DAY " + StoreManager.DayNumber;
         taskText.text = IdleTasks.Instance != null && !m.DayOver ? IdleTasks.Instance.Hint : "";
         hintText.text = m.DayOver ? "" : "SPACE: TURN AROUND";
 
@@ -162,8 +167,6 @@ public class Hud : MonoBehaviour
         timeText.text = minutes + ":" + seconds.ToString("00");
         scoreText.text = "SCORE " + m.Score;
         comboText.text = m.Combo >= 2 ? "COMBO x" + m.Combo : "";
-        messageText.text = m.DayOver
-            ? "TIME UP\nSCORE " + m.Score + "\n<size=40%>CLICK TO RESTART</size>"
-            : "";
+        messageText.text = ""; // the results screen takes over at day end
     }
 }

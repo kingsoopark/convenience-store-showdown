@@ -30,6 +30,23 @@ public class StoreManager : MonoBehaviour
     public Customer CurrentCustomer { get { return current; } }
     public bool Exploding { get; private set; }
 
+    // Run-wide progress (kept across restarts while the game is open)
+    public static int DayNumber = 1;
+    public static int TotalCoins;
+
+    // End-of-day stats. Stars/coins use the "star score" (explosions + patience), not checkout points.
+    public int Explosions { get; private set; }
+    public int PatientWins { get; private set; }
+    public int BestCombo { get; private set; }
+    public int ExplosionScore { get; private set; }
+    public int PatienceScore { get; private set; }
+    public int StarScore { get { return ExplosionScore + PatienceScore; } }
+    public int Stars { get; private set; }
+    public int CoinsEarned { get; private set; }
+    public const int TwoStarScore = 200;
+    public const int ThreeStarScore = 300;
+    public const float RestartDelay = 1.8f;
+
     /// <summary>Called when the clerk snaps: clears the counter and freezes normal checkout.</summary>
     public void BeginExplosion()
     {
@@ -48,6 +65,8 @@ public class StoreManager : MonoBehaviour
     {
         Score += points;
         Served++;
+        Explosions++;
+        ExplosionScore += points;
         current = null;
         if (queue.Count > 0 && queue[0] == c) queue.RemoveAt(0); else queue.Remove(c);
         for (int i = 0; i < queue.Count; i++)
@@ -101,6 +120,7 @@ public class StoreManager : MonoBehaviour
         "CATCH!", "KEEP THE CHANGE!", "MONEY TALKS!", "MAKE IT RAIN!", "HERE'S MY TIP!"
     };
     int rudeSpawned;
+    SpeechBubble lastBubble;
 
     void Awake()
     {
@@ -216,13 +236,15 @@ public class StoreManager : MonoBehaviour
                     wait = Mathf.Max(0.9f, 2.4f - 0.3f * n);
                     lines = MessyLines;
                     Stain.Spill(transform);
+                    Sfx.Play(Sfx.Id.Spill);
                     break;
                 case CustomerKind.Thrower:
                     // Short, hard bursts of three throws, then a breather.
                     add = Random.Range(0.12f, 0.18f);
                     wait = n % 3 == 2 ? 2.0f : 0.45f;
                     lines = ThrowerLines;
-                    MoneyBill.Spray(c.transform.position + new Vector3(0f, 1.3f, -0.3f), 7);
+                    MoneyBill.Spray(c.transform.position + new Vector3(0f, 1.3f, -0.3f), 5);
+                    Sfx.Play(Sfx.Id.Bill, 0.9f, Random.Range(0.95f, 1.1f));
                     break;
                 default:
                     add = Random.Range(0.15f, 0.25f);
@@ -242,8 +264,11 @@ public class StoreManager : MonoBehaviour
     {
         var gauge = MentalGauge.Instance;
         gauge.Add(amount);
+        Sfx.Play(Sfx.Id.Provoke, 0.8f, Random.Range(0.92f, 1.08f));
         // Beside the head (customer is rotated 180 deg, so local -x is screen right): clear of the top HUD.
-        SpeechBubble.Create(c.transform, line, new Vector3(-1.5f, 1.9f, 0f), 1.4f);
+        // One bubble at a time: a new taunt replaces the old one instead of stacking on top of it.
+        if (lastBubble != null) Destroy(lastBubble.gameObject);
+        lastBubble = SpeechBubble.Create(c.transform, line, new Vector3(-1.15f, 1.5f, 0f), 1.4f);
         if (c.Body != null) StartCoroutine(AngryShake(c.Body, 0.3f));
         if (ViewController.Instance != null) ViewController.Instance.Shake(gauge.AtLimit ? 1.2f : 0.45f, 0.3f);
         Debug.Log("[Store] Provoke " + c.Kind + " \"" + line + "\" +" + amount.ToString("F2") + " gauge=" + gauge.Value.ToString("F2"));
@@ -276,6 +301,7 @@ public class StoreManager : MonoBehaviour
         var c = current;
         float seconds = Time.time - c.checkoutStart;
         if (seconds <= FastCheckoutSeconds) Combo++; else Combo = 0;
+        BestCombo = Mathf.Max(BestCombo, Combo);
         Score += 100 + 20 * Mathf.Min(Combo, 10);
         Served++;
 
@@ -284,6 +310,8 @@ public class StoreManager : MonoBehaviour
             // Kept your cool: patience bonus scales with how close the gauge got to snapping.
             int bonus = Mathf.RoundToInt(MentalGauge.Instance.Value * PatienceBonusScale);
             Score += bonus;
+            PatienceScore += bonus;
+            PatientWins++;
             Debug.Log("[Store] Patience bonus +" + bonus + " (gauge " + MentalGauge.Instance.Value.ToString("F2") + ")");
             MentalGauge.Instance.End();
         }
@@ -310,12 +338,18 @@ public class StoreManager : MonoBehaviour
         dayOverAt = Time.time;
         if (Pay != null) Pay.SetReady(false);
         if (MentalGauge.Instance != null) MentalGauge.Instance.End();
-        Debug.Log("[Store] Day over. Served=" + Served + " score=" + Score);
+
+        Stars = 1 + (StarScore >= TwoStarScore ? 1 : 0) + (StarScore >= ThreeStarScore ? 1 : 0);
+        CoinsEarned = Mathf.RoundToInt(StarScore / 5f);
+        TotalCoins += CoinsEarned;
+        Debug.Log("[Store] Day over. Served=" + Served + " score=" + Score + " starScore=" + StarScore
+                  + " stars=" + Stars + " coins=+" + CoinsEarned + " (total " + TotalCoins + ")");
     }
 
     public void Restart()
     {
-        if (Time.time - dayOverAt < 1f) return;
+        if (Time.time - dayOverAt < RestartDelay) return;
+        DayNumber++;
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 }

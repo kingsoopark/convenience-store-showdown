@@ -17,6 +17,15 @@ public class ViewController : MonoBehaviour
     float shakeLeft;
     float shakeDuration = 0.01f;
 
+    const float BaseFov = 60f;
+    float fovKick;
+
+    /// <summary>Punch the field of view inward for a moment (impact "zoom").</summary>
+    public void Kick(float degrees)
+    {
+        fovKick = Mathf.Max(fovKick, degrees);
+    }
+
     /// <summary>Rattle the clerk's view. amplitude is in degrees.</summary>
     public void Shake(float amplitude, float seconds)
     {
@@ -57,6 +66,7 @@ public class ViewController : MonoBehaviour
         if (!dayOver && !exploding && kb != null && kb.spaceKey.wasPressedThisFrame)
         {
             targetYaw = AtShelf ? 0f : 180f;
+            Sfx.Play(Sfx.Id.Turn);
         }
 
         yaw = Mathf.MoveTowardsAngle(yaw, targetYaw, TurnSpeed * Time.deltaTime);
@@ -71,5 +81,8 @@ public class ViewController : MonoBehaviour
             if (shakeLeft <= 0f) shakeAmp = 0f;
         }
         cam.transform.rotation = Quaternion.Euler(pitch + jitter.x, yaw + jitter.y, jitter.z);
+
+        fovKick = Mathf.MoveTowards(fovKick, 0f, 40f * Time.unscaledDeltaTime);
+        cam.fieldOfView = BaseFov - fovKick;
     }
 }

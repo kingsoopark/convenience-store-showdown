@@ -96,7 +96,7 @@ public class WeaponProp : MonoBehaviour, IClickable
             switch (Kind)
             {
                 case WeaponKind.Pos:
-                    pos = new Vector3(0f, 1.55f, 2.05f);
+                    pos = new Vector3(0.25f, 1.2f, 2.1f);   // slams the chest/shoulder, keeps the face visible
                     rot = Quaternion.Euler(40f, 0f, 0f);
                     break;
                 case WeaponKind.Mop:

@@ -42,6 +42,7 @@ public class StockItem : MonoBehaviour, IDraggable
             slot.Fill();
             transform.position = slot.ItemPosition;
             placed = true;
+            Sfx.Play(Sfx.Id.Place, 1f, Random.Range(0.9f, 1.15f));
             if (col != null) col.enabled = false;
             Placed?.Invoke(this);
         }

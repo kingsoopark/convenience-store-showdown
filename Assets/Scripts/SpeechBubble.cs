@@ -12,7 +12,7 @@ public class SpeechBubble : MonoBehaviour
         var go = new GameObject("Bubble");
         go.transform.SetParent(parent, false);
         go.transform.localPosition = localPos;
-        go.transform.localScale = Vector3.one * 0.75f;
+        go.transform.localScale = Vector3.one * 0.6f;
         var bubble = go.AddComponent<SpeechBubble>();
         bubble.life = seconds;
         bubble.cam = Camera.main != null ? Camera.main.transform : null;

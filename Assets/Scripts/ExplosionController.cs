@@ -20,6 +20,7 @@ public class ExplosionController : MonoBehaviour
     /// <summary>Test hook: feeds the inputs a player would give (used only by automated play-tests).</summary>
     public bool SimulateInput;
     public int SimulatedPick = 1;
+    public float SimulatedPickDelay = 0.2f;
 
     const float SelectSeconds = 1.0f;
     const float BarrageSeconds = 4.0f;
@@ -105,6 +106,7 @@ public class ExplosionController : MonoBehaviour
         // ---- 1. Pick a weapon (slow-mo, 1 real second) ----
         CurrentPhase = Phase.Select;
         CenterText = "PICK A WEAPON!\n1 POS   2 MOP   3 UMBRELLA";
+        Sfx.Play(Sfx.Id.Select);
         Time.timeScale = 0.25f;
 
         var props = new WeaponProp[3];
@@ -122,7 +124,7 @@ public class ExplosionController : MonoBehaviour
             var kb = Keyboard.current;
             if (SimulateInput)
             {
-                if (t > 0.2f) picked = props[Mathf.Clamp(SimulatedPick, 1, 3) - 1];
+                if (t > SimulatedPickDelay) picked = props[Mathf.Clamp(SimulatedPick, 1, 3) - 1];
             }
             else if (kb != null)
             {
@@ -182,6 +184,7 @@ public class ExplosionController : MonoBehaviour
                 if (SimulateInput ? ww > 0.15f : ClickPressed())
                 {
                     finisherOk = true;
+                    Sfx.Play(Sfx.Id.Finisher);
                     break;
                 }
                 yield return null;
@@ -200,7 +203,12 @@ public class ExplosionController : MonoBehaviour
                   + " matchup=" + matchup + " points=" + points);
 
         Flash = 1f;
-        if (ViewController.Instance != null) ViewController.Instance.Shake(3f, 0.45f);
+        Sfx.Play(Sfx.Id.Boom);
+        if (ViewController.Instance != null)
+        {
+            ViewController.Instance.Shake(3f, 0.45f);
+            ViewController.Instance.Kick(9f);
+        }
         BurstPiece.Spawn(hitPoint, Palette.Accent, 24, 7f);
         if (matchup) ApplyMatchupEffect(c.Kind, hitPoint);
         CenterText = (matchup ? MatchupText(c.Kind) + "\n" : "") + "BOOM!  +" + points;
@@ -253,12 +261,48 @@ public class ExplosionController : MonoBehaviour
         if (weapon != null) weapon.Strike();
         Color spark = kind == WeaponKind.Mop ? Palette.ShirtB : (kind == WeaponKind.Umbrella ? Palette.ShirtC : Palette.Accent);
         BurstPiece.Spawn(hitPoint, spark, 6);
-        if (ViewController.Instance != null) ViewController.Instance.Shake(0.9f, 0.12f);
+        if (ViewController.Instance != null)
+        {
+            ViewController.Instance.Shake(0.9f, 0.12f);
+            ViewController.Instance.Kick(2.5f);
+        }
+
+        // Sound climbs in pitch as the combo builds; each weapon has its own voice.
+        Sfx.Id sfx = kind == WeaponKind.Mop ? Sfx.Id.HitMop : (kind == WeaponKind.Umbrella ? Sfx.Id.HitUmbrella : Sfx.Id.HitPos);
+        Sfx.Play(sfx, 1f, 0.9f + 0.025f * hitNumber + Random.Range(-0.03f, 0.03f));
+
+        // Comic impact word, a different one per weapon
+        string[] words = kind == WeaponKind.Mop ? MopWords : (kind == WeaponKind.Umbrella ? UmbrellaWords : (kind == WeaponKind.Pos ? PosWords : FistWords));
+        // Alternate sides of the face, at face height, so words never pile up or run off the top of the screen.
+        float side = hitNumber % 2 == 0 ? 1f : -1f;
+        Vector3 wordPos = hitPoint + new Vector3(side * Random.Range(0.6f, 0.85f), Random.Range(-0.4f, -0.05f), -0.5f);
+        FloatingWord.Spawn(words[Random.Range(0, words.Length)], wordPos, Palette.Props, 0.4f, 1f);
+
+        // Tiny hit-stop on every third hit for crunch
+        if (hitNumber % 3 == 0) StartCoroutine(HitStop(0.045f));
         if (c != null)
         {
             c.transform.position += Vector3.forward * 0.03f; // knocked back a little more each hit
             if (c.Body != null) StartCoroutine(HitReact(c.Body));
         }
+    }
+
+    static readonly string[] PosWords = { "KA-CHING!", "CLACK!", "BEEP!" };
+    static readonly string[] MopWords = { "WHAP!", "SPLAT!", "SWISH!" };
+    static readonly string[] UmbrellaWords = { "THWIP!", "BOP!", "POKE!" };
+    static readonly string[] FistWords = { "POW!", "BAM!", "BONK!" };
+
+    IEnumerator HitStop(float seconds)
+    {
+        if (CurrentPhase != Phase.Barrage) yield break;
+        Time.timeScale = 0.05f;
+        float t = 0f;
+        while (t < seconds)
+        {
+            t += Time.unscaledDeltaTime;
+            yield return null;
+        }
+        if (CurrentPhase == Phase.Barrage) Time.timeScale = 1f;
     }
 
     IEnumerator HitReact(Transform body)

@@ -64,6 +64,7 @@ public class ItemView : MonoBehaviour, IClickable
     {
         if (Scanned) return;
         Scanned = true;
+        Sfx.Play(Sfx.Id.Scan, 1f, Random.Range(0.95f, 1.1f));
         if (col != null) col.enabled = false;
         StopAllCoroutines();
         StartCoroutine(ScanAnim());

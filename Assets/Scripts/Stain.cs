@@ -15,6 +15,7 @@ public class Stain : MonoBehaviour, IScrubbable
 
     Vector3 baseScale;
     float health = 1f;
+    static float lastWipeSound;
 
     void OnEnable() { All.Add(this); }
     void OnDisable() { All.Remove(this); }
@@ -52,6 +53,11 @@ public class Stain : MonoBehaviour, IScrubbable
     {
         if (health <= 0f) return;
         health -= distance / ScrubMetersToClean;
+        if (distance > 0.01f && Time.time - lastWipeSound > 0.12f)
+        {
+            lastWipeSound = Time.time;
+            Sfx.Play(Sfx.Id.Wipe, 0.7f, Random.Range(0.9f, 1.2f));
+        }
         if (health <= 0f)
         {
             health = 0f;

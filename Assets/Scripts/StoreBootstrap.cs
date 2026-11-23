@@ -17,6 +17,8 @@ public class StoreBootstrap : MonoBehaviour
         var pay = BuildCounter();
         BuildBackShelf();
 
+        Sfx.StartAmbient();
+        gameObject.AddComponent<ResultsScreen>();
         gameObject.AddComponent<MentalGauge>();
         gameObject.AddComponent<ExplosionController>();
         gameObject.AddComponent<ViewController>();
@@ -153,6 +155,14 @@ public class StoreBootstrap : MonoBehaviour
         Box("CounterBody", Palette.Counter, new Vector3(0f, 0.5f, 1.45f), new Vector3(8f, 1.0f, 1.3f));
         Box("CounterTop", Palette.CounterTop, new Vector3(0f, 1.03f, 1.45f), new Vector3(8.2f, 0.07f, 1.4f));
         Box("CounterEdge", Palette.Shadow, new Vector3(0f, 1.0f, 0.78f), new Vector3(8.2f, 0.04f, 0.04f));
+
+        // Counter dressing so the foreground isn't a blank slab: gum rack, pen cup, receipt roll, tip jar.
+        Box("GumRack", Palette.Accent, new Vector3(-1.75f, 1.17f, 1.85f), new Vector3(0.5f, 0.2f, 0.3f));
+        Box("GumRackBase", Palette.Shadow, new Vector3(-1.75f, 1.08f, 1.85f), new Vector3(0.55f, 0.03f, 0.34f));
+        Prim.Make(PrimitiveType.Cylinder, env, "PenCup", Palette.Props, new Vector3(-1.45f, 1.16f, 1.9f), new Vector3(0.14f, 0.09f, 0.14f));
+        Prim.Make(PrimitiveType.Cylinder, env, "ReceiptRoll", Palette.Wall, new Vector3(1.55f, 1.13f, 1.85f), new Vector3(0.16f, 0.06f, 0.16f));
+        Prim.Make(PrimitiveType.Cylinder, env, "TipJar", Palette.ShirtB, new Vector3(1.95f, 1.2f, 1.8f), new Vector3(0.26f, 0.13f, 0.26f));
+        Prim.Make(PrimitiveType.Cylinder, env, "TipJarLid", Palette.Shadow, new Vector3(1.95f, 1.34f, 1.8f), new Vector3(0.28f, 0.015f, 0.28f));
         return PayButton.Create(env, new Vector3(1.0f, 1.07f, 1.3f));
     }
 }

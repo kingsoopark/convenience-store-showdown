@@ -91,7 +91,7 @@ public static class CharacterBuilder
     // Shades, a gold chain, and a fat wad of cash
     static void AddThrower(Transform root)
     {
-        Prim.Make(PrimitiveType.Cube, root, "Shades", Palette.Shadow, new Vector3(0f, 1.77f, 0.245f), new Vector3(0.36f, 0.075f, 0.04f));
+        Prim.Make(PrimitiveType.Cube, root, "Shades", Palette.Shadow, new Vector3(0f, 1.765f, 0.27f), new Vector3(0.38f, 0.09f, 0.06f));
         Vector3[] chain =
         {
             new Vector3(-0.16f, 1.28f, 0.25f), new Vector3(-0.08f, 1.2f, 0.27f), new Vector3(0f, 1.17f, 0.28f),

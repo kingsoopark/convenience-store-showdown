@@ -45,6 +45,7 @@ public class PayButton : MonoBehaviour, IClickable
     {
         if (!ready) return;
         SetReady(false);
+        Sfx.Play(Sfx.Id.Pay);
         Pressed?.Invoke();
     }
 }
