@@ -13,6 +13,17 @@ public class ViewController : MonoBehaviour
     Camera cam;
     float yaw;
     float targetYaw;
+    float shakeAmp;
+    float shakeLeft;
+    float shakeDuration = 0.01f;
+
+    /// <summary>Rattle the clerk's view. amplitude is in degrees.</summary>
+    public void Shake(float amplitude, float seconds)
+    {
+        shakeAmp = Mathf.Max(shakeAmp, amplitude);
+        shakeLeft = seconds;
+        shakeDuration = Mathf.Max(seconds, 0.01f);
+    }
 
     public bool AtShelf { get { return targetYaw > 90f; } }
 
@@ -49,6 +60,14 @@ public class ViewController : MonoBehaviour
         yaw = Mathf.MoveTowardsAngle(yaw, targetYaw, TurnSpeed * Time.deltaTime);
         float k = Mathf.InverseLerp(0f, 180f, Mathf.Abs(Mathf.DeltaAngle(0f, yaw)));
         float pitch = Mathf.Lerp(CounterPitch, ShelfPitch, k);
-        cam.transform.rotation = Quaternion.Euler(pitch, yaw, 0f);
+        Vector3 jitter = Vector3.zero;
+        if (shakeLeft > 0f)
+        {
+            shakeLeft -= Time.deltaTime;
+            float fade = Mathf.Clamp01(shakeLeft / shakeDuration);
+            jitter = new Vector3(Random.Range(-1f, 1f), Random.Range(-1f, 1f), Random.Range(-1f, 1f)) * shakeAmp * fade;
+            if (shakeLeft <= 0f) shakeAmp = 0f;
+        }
+        cam.transform.rotation = Quaternion.Euler(pitch + jitter.x, yaw + jitter.y, jitter.z);
     }
 }

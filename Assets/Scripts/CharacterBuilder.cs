@@ -6,8 +6,9 @@ using UnityEngine;
 /// </summary>
 public static class CharacterBuilder
 {
-    public static Transform Build(Transform parent, Color shirt, Color skin)
+    public static Transform Build(Transform parent, Color shirt, Color skin, bool rude = false)
     {
+        if (rude) shirt = Palette.Shadow; // dark suit marks the entitled boss type
         var root = new GameObject("Body").transform;
         root.SetParent(parent, false);
 
@@ -31,6 +32,16 @@ public static class CharacterBuilder
         Prim.Make(PrimitiveType.Sphere, root, "EyeL", Palette.Shadow, new Vector3(-0.1f, 1.76f, 0.23f), new Vector3(0.07f, 0.09f, 0.05f));
         Prim.Make(PrimitiveType.Sphere, root, "EyeR", Palette.Shadow, new Vector3(0.1f, 1.76f, 0.23f), new Vector3(0.07f, 0.09f, 0.05f));
         Prim.Make(PrimitiveType.Cube, root, "Mouth", Palette.Shadow, new Vector3(0f, 1.62f, 0.245f), new Vector3(0.14f, 0.03f, 0.02f));
+
+        if (rude)
+        {
+            // Yellow tie and angry brows (inner ends low)
+            Prim.Make(PrimitiveType.Cube, root, "Tie", Palette.Accent, new Vector3(0f, 1.2f, 0.2f), new Vector3(0.12f, 0.42f, 0.05f));
+            var browL = Prim.Make(PrimitiveType.Cube, root, "BrowL", Palette.Shadow, new Vector3(-0.1f, 1.86f, 0.235f), new Vector3(0.17f, 0.035f, 0.03f));
+            browL.transform.localRotation = Quaternion.Euler(0f, 0f, -22f);
+            var browR = Prim.Make(PrimitiveType.Cube, root, "BrowR", Palette.Shadow, new Vector3(0.1f, 1.86f, 0.235f), new Vector3(0.17f, 0.035f, 0.03f));
+            browR.transform.localRotation = Quaternion.Euler(0f, 0f, 22f);
+        }
 
         return root;
     }

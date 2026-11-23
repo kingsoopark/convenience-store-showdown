@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -49,6 +50,17 @@ public class StoreManager : MonoBehaviour
     float nextSpawn;
     float dayOverAt;
     Transform itemRoot;
+    int spawnCount;
+
+    // Rude-customer tuning (design: "Hanmal Gapjil" provokes on a steady beat, 15-25% each)
+    const float FirstProvokeDelay = 1.2f;
+    const float ProvokeInterval = 1.8f;
+    const float LimitProvokeInterval = 1.0f;
+    const float PatienceBonusScale = 60f;
+    static readonly string[] RudeLines =
+    {
+        "HURRY UP!", "WHAT TOOK SO LONG!?", "I'M A VIP HERE!", "GET ME THE MANAGER!", "SERVE ME FIRST!"
+    };
 
     void Awake()
     {
@@ -95,8 +107,13 @@ public class StoreManager : MonoBehaviour
         go.transform.position = SpawnPoint;
         go.transform.rotation = Quaternion.Euler(0f, 180f, 0f); // face the clerk (camera)
         var c = go.AddComponent<Customer>();
-        var body = CharacterBuilder.Build(go.transform, Palette.RandomShirt(), Palette.RandomSkin());
+        // The second customer is always rude so the player meets the mechanic early; later ones 35% of the time.
+        bool rude = spawnCount == 1 || (spawnCount > 1 && Random.value < 0.35f);
+        spawnCount++;
+        var body = CharacterBuilder.Build(go.transform, Palette.RandomShirt(), Palette.RandomSkin(), rude);
         body.gameObject.AddComponent<Wobble>();
+        c.IsRude = rude;
+        c.Body = body;
         c.Arrived += OnArrived;
         queue.Add(c);
         c.WalkTo(Slots[queue.Count - 1]);
@@ -125,7 +142,48 @@ public class StoreManager : MonoBehaviour
             activeItems.Add(item);
         }
         if (Pay != null) Pay.SetReady(false);
-        Debug.Log("[Store] Checkout begins, items=" + n);
+        Debug.Log("[Store] Checkout begins, items=" + n + " rude=" + c.IsRude);
+
+        if (c.IsRude && MentalGauge.Instance != null)
+        {
+            MentalGauge.Instance.Begin();
+            StartCoroutine(RudeRoutine(c));
+        }
+    }
+
+    IEnumerator RudeRoutine(Customer c)
+    {
+        yield return new WaitForSeconds(FirstProvokeDelay);
+        while (current == c && !DayOver)
+        {
+            Provoke(c);
+            yield return new WaitForSeconds(MentalGauge.Instance.AtLimit ? LimitProvokeInterval : ProvokeInterval);
+        }
+    }
+
+    void Provoke(Customer c)
+    {
+        var gauge = MentalGauge.Instance;
+        gauge.Add(Random.Range(0.15f, 0.25f));
+        string line = RudeLines[Random.Range(0, RudeLines.Length)];
+        // Beside the head (customer is rotated 180 deg, so local -x is screen right): clear of the top HUD.
+        SpeechBubble.Create(c.transform, line, new Vector3(-1.5f, 1.9f, 0f), 1.4f);
+        if (c.Body != null) StartCoroutine(AngryShake(c.Body, 0.3f));
+        if (ViewController.Instance != null) ViewController.Instance.Shake(gauge.AtLimit ? 1.2f : 0.45f, 0.3f);
+        Debug.Log("[Store] Provoke \"" + line + "\" gauge=" + gauge.Value.ToString("F2"));
+    }
+
+    IEnumerator AngryShake(Transform t, float seconds)
+    {
+        float left = seconds;
+        while (left > 0f && t != null)
+        {
+            left -= Time.deltaTime;
+            float k = Mathf.Clamp01(left / seconds);
+            t.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(Time.time * 70f) * 7f * k);
+            yield return null;
+        }
+        if (t != null) t.localRotation = Quaternion.identity;
     }
 
     void OnItemScanned(ItemView item)
@@ -144,6 +202,15 @@ public class StoreManager : MonoBehaviour
         if (seconds <= FastCheckoutSeconds) Combo++; else Combo = 0;
         Score += 100 + 20 * Mathf.Min(Combo, 10);
         Served++;
+
+        if (c.IsRude && MentalGauge.Instance != null)
+        {
+            // Kept your cool: patience bonus scales with how close the gauge got to snapping.
+            int bonus = Mathf.RoundToInt(MentalGauge.Instance.Value * PatienceBonusScale);
+            Score += bonus;
+            Debug.Log("[Store] Patience bonus +" + bonus + " (gauge " + MentalGauge.Instance.Value.ToString("F2") + ")");
+            MentalGauge.Instance.End();
+        }
         Debug.Log("[Store] Paid in " + seconds.ToString("F2") + "s combo=" + Combo + " score=" + Score);
 
         foreach (var item in activeItems)
@@ -166,6 +233,7 @@ public class StoreManager : MonoBehaviour
         DayOver = true;
         dayOverAt = Time.time;
         if (Pay != null) Pay.SetReady(false);
+        if (MentalGauge.Instance != null) MentalGauge.Instance.End();
         Debug.Log("[Store] Day over. Served=" + Served + " score=" + Score);
     }
 

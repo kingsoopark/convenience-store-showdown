@@ -17,6 +17,7 @@ public class StoreBootstrap : MonoBehaviour
         var pay = BuildCounter();
         BuildBackShelf();
 
+        gameObject.AddComponent<MentalGauge>();
         gameObject.AddComponent<ViewController>();
         gameObject.AddComponent<IdleTasks>();
         var store = gameObject.AddComponent<StoreManager>();

@@ -12,6 +12,9 @@ public class Hud : MonoBehaviour
     TextMeshProUGUI messageText;
     TextMeshProUGUI taskText;
     TextMeshProUGUI hintText;
+    RectTransform barRoot;
+    RectTransform fillRect;
+    Image fillImage;
 
     void Awake()
     {
@@ -37,6 +40,50 @@ public class Hud : MonoBehaviour
         taskText.rectTransform.sizeDelta = new Vector2(1500f, 100f);
         hintText = MakeText("Hint", canvasGo.transform, new Vector2(0f, 0f), new Vector2(40f, 30f), TextAlignmentOptions.BottomLeft, 36f);
         hintText.rectTransform.sizeDelta = new Vector2(900f, 80f);
+
+        BuildPatienceBar(canvasGo.transform);
+    }
+
+    void BuildPatienceBar(Transform parent)
+    {
+        var rootGo = new GameObject("PatienceBar", typeof(RectTransform), typeof(Image));
+        rootGo.transform.SetParent(parent, false);
+        barRoot = rootGo.GetComponent<RectTransform>();
+        barRoot.anchorMin = barRoot.anchorMax = barRoot.pivot = new Vector2(0.5f, 1f);
+        barRoot.anchoredPosition = new Vector2(0f, -140f);
+        barRoot.sizeDelta = new Vector2(760f, 44f);
+        var bg = rootGo.GetComponent<Image>();
+        bg.color = new Color(Palette.Shadow.r, Palette.Shadow.g, Palette.Shadow.b, 0.88f);
+        bg.raycastTarget = false;
+
+        var fillGo = new GameObject("Fill", typeof(RectTransform), typeof(Image));
+        fillGo.transform.SetParent(rootGo.transform, false);
+        fillRect = fillGo.GetComponent<RectTransform>();
+        fillRect.anchorMin = new Vector2(0f, 0f);
+        fillRect.anchorMax = new Vector2(0f, 1f);
+        fillRect.offsetMin = new Vector2(5f, 5f);
+        fillRect.offsetMax = new Vector2(-5f, -5f);
+        fillImage = fillGo.GetComponent<Image>();
+        fillImage.raycastTarget = false;
+
+        // Mark where the explode option opens (50%)
+        var markGo = new GameObject("Mark50", typeof(RectTransform), typeof(Image));
+        markGo.transform.SetParent(rootGo.transform, false);
+        var mark = markGo.GetComponent<RectTransform>();
+        mark.anchorMin = new Vector2(0.5f, 0f);
+        mark.anchorMax = new Vector2(0.5f, 1f);
+        mark.sizeDelta = new Vector2(5f, 0f);
+        var markImg = markGo.GetComponent<Image>();
+        markImg.color = Palette.Wall;
+        markImg.raycastTarget = false;
+
+        var label = MakeText("Label", rootGo.transform, new Vector2(0.5f, 0.5f), Vector2.zero, TextAlignmentOptions.Center, 28f);
+        label.text = "PATIENCE";
+        label.color = Palette.Wall;
+        label.outlineWidth = 0f;
+        label.rectTransform.sizeDelta = new Vector2(400f, 44f);
+
+        rootGo.SetActive(false);
     }
 
     static TextMeshProUGUI MakeText(string name, Transform parent, Vector2 anchor, Vector2 pos,
@@ -72,6 +119,19 @@ public class Hud : MonoBehaviour
         dayText.text = "DAY 1";
         taskText.text = IdleTasks.Instance != null && !m.DayOver ? IdleTasks.Instance.Hint : "";
         hintText.text = m.DayOver ? "" : "SPACE: TURN AROUND";
+
+        var gauge = MentalGauge.Instance;
+        bool showBar = gauge != null && gauge.Active && !m.DayOver;
+        if (barRoot.gameObject.activeSelf != showBar) barRoot.gameObject.SetActive(showBar);
+        if (showBar)
+        {
+            var max = fillRect.anchorMax;
+            max.x = gauge.Value;
+            fillRect.anchorMax = max;
+            fillImage.color = gauge.AtLimit
+                ? (Mathf.Repeat(Time.time * 6f, 1f) < 0.5f ? Palette.Props : Palette.Accent)
+                : Color.Lerp(Palette.Accent, Palette.Props, gauge.Value);
+        }
         timeText.text = minutes + ":" + seconds.ToString("00");
         scoreText.text = "SCORE " + m.Score;
         comboText.text = m.Combo >= 2 ? "COMBO x" + m.Combo : "";

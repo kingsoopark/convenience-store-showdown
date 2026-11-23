@@ -8,6 +8,8 @@ public class Customer : MonoBehaviour
     public State state { get; private set; }
     public System.Action<Customer> Arrived;
     public float checkoutStart;
+    public bool IsRude;
+    public Transform Body;
 
     const float Speed = 6f;
     Vector3 target;
