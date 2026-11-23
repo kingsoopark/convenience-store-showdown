@@ -88,8 +88,9 @@ public class StoreBootstrap : MonoBehaviour
                 for (int i = 0; i < 7; i++)
                 {
                     float h = 0.28f + 0.07f * (i % 3);
-                    Box("Product", products[(i + (int)(y * 3f)) % products.Length],
+                    var product = Box("Product", products[(i + (int)(y * 3f)) % products.Length],
                         new Vector3(x - 1.35f + i * 0.45f, y + 0.035f + h * 0.5f, 6.85f), new Vector3(0.3f, h, 0.28f));
+                    product.AddComponent<ShelfProduct>(); // a drunk customer can knock these off
                 }
             }
         }

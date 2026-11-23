@@ -31,12 +31,13 @@ public class ExplosionController : MonoBehaviour
 
     static readonly Vector3[] PropSpots =
     {
-        new Vector3(-1.05f, 1.1f, 1.2f),
-        new Vector3(-0.35f, 1.1f, 1.2f),
-        new Vector3(0.35f, 1.1f, 1.2f),
-        new Vector3(1.05f, 1.1f, 1.2f)
+        new Vector3(-1.3f, 1.1f, 1.5f),
+        new Vector3(-0.65f, 1.1f, 1.5f),
+        new Vector3(0f, 1.1f, 1.5f),
+        new Vector3(0.65f, 1.1f, 1.5f),
+        new Vector3(1.3f, 1.1f, 1.5f)
     };
-    static readonly WeaponKind[] Kinds = { WeaponKind.Pos, WeaponKind.Mop, WeaponKind.Umbrella, WeaponKind.RiceBall };
+    static readonly WeaponKind[] Kinds = { WeaponKind.Pos, WeaponKind.Mop, WeaponKind.Umbrella, WeaponKind.RiceBall, WeaponKind.CupNoodle };
 
     float nextSimHit;
 
@@ -106,7 +107,7 @@ public class ExplosionController : MonoBehaviour
 
         // ---- 1. Pick a weapon (slow-mo, 1 real second) ----
         CurrentPhase = Phase.Select;
-        CenterText = "무기를 고르세요!\n1 포스기  2 대걸레  3 우산  4 삼각김밥";
+        CenterText = "무기를 고르세요!\n<size=62%>1 포스기  2 대걸레  3 우산  4 삼각김밥  5 컵라면</size>";
         Sfx.Play(Sfx.Id.Select);
         Time.timeScale = 0.25f;
 
@@ -133,6 +134,7 @@ public class ExplosionController : MonoBehaviour
                 else if (kb.digit2Key.wasPressedThisFrame) picked = props[1];
                 else if (kb.digit3Key.wasPressedThisFrame) picked = props[2];
                 else if (kb.digit4Key.wasPressedThisFrame) picked = props[3];
+                else if (kb.digit5Key.wasPressedThisFrame) picked = props[4];
             }
             yield return null;
         }
@@ -229,7 +231,8 @@ public class ExplosionController : MonoBehaviour
         return (weapon == WeaponKind.Pos && kind == CustomerKind.Gapjil)
             || (weapon == WeaponKind.Mop && kind == CustomerKind.Messy)
             || (weapon == WeaponKind.Umbrella && kind == CustomerKind.Thrower)
-            || (weapon == WeaponKind.RiceBall && kind == CustomerKind.Beggar);
+            || (weapon == WeaponKind.RiceBall && kind == CustomerKind.Beggar)
+            || (weapon == WeaponKind.CupNoodle && kind == CustomerKind.Drunk);
     }
 
     static string MatchupText(CustomerKind kind)
@@ -239,6 +242,7 @@ public class ExplosionController : MonoBehaviour
             case CustomerKind.Messy: return "싹쓸이!";
             case CustomerKind.Thrower: return "돈벼락!";
             case CustomerKind.Beggar: return "든든한 한 끼!";
+            case CustomerKind.Drunk: return "해장 완료!";
             default: return "영수증 슬램!";
         }
     }
@@ -257,6 +261,10 @@ public class ExplosionController : MonoBehaviour
             case CustomerKind.Beggar:
                 BurstPiece.Spawn(hitPoint, Palette.Wall, 34, 6.5f); // a burst of rice grains
                 break;
+            case CustomerKind.Drunk:
+                BurstPiece.Spawn(hitPoint, Palette.SkinB, 30, 6f);  // hot broth splash
+                ShelfProduct.RestoreAll();                          // sobered up: the shelves are tidy again
+                break;
             default:
                 BurstPiece.Spawn(hitPoint, Palette.Wall, 22, 6f); // flying receipts
                 break;
@@ -267,7 +275,9 @@ public class ExplosionController : MonoBehaviour
     {
         if (weapon != null) weapon.Strike();
         Color spark = kind == WeaponKind.Mop ? Palette.ShirtB
-            : (kind == WeaponKind.Umbrella ? Palette.ShirtC : (kind == WeaponKind.RiceBall ? Palette.Wall : Palette.Accent));
+            : (kind == WeaponKind.Umbrella ? Palette.ShirtC
+            : (kind == WeaponKind.RiceBall ? Palette.Wall
+            : (kind == WeaponKind.CupNoodle ? Palette.SkinB : Palette.Accent)));
         BurstPiece.Spawn(hitPoint, spark, 6);
         if (ViewController.Instance != null)
         {
@@ -277,13 +287,16 @@ public class ExplosionController : MonoBehaviour
 
         // Sound climbs in pitch as the combo builds; each weapon has its own voice.
         Sfx.Id sfx = kind == WeaponKind.Mop ? Sfx.Id.HitMop
-            : (kind == WeaponKind.Umbrella ? Sfx.Id.HitUmbrella : (kind == WeaponKind.RiceBall ? Sfx.Id.HitRice : Sfx.Id.HitPos));
+            : (kind == WeaponKind.Umbrella ? Sfx.Id.HitUmbrella
+            : (kind == WeaponKind.RiceBall ? Sfx.Id.HitRice
+            : (kind == WeaponKind.CupNoodle ? Sfx.Id.HitNoodle : Sfx.Id.HitPos)));
         Sfx.Play(sfx, 1f, 0.9f + 0.025f * hitNumber + Random.Range(-0.03f, 0.03f));
 
         // Comic impact word, a different one per weapon
         string[] words = kind == WeaponKind.Mop ? MopWords
             : (kind == WeaponKind.Umbrella ? UmbrellaWords
-            : (kind == WeaponKind.RiceBall ? RiceWords : (kind == WeaponKind.Pos ? PosWords : FistWords)));
+            : (kind == WeaponKind.RiceBall ? RiceWords
+            : (kind == WeaponKind.CupNoodle ? NoodleWords : (kind == WeaponKind.Pos ? PosWords : FistWords))));
         // Alternate sides of the face, at face height, so words never pile up or run off the top of the screen.
         float side = hitNumber % 2 == 0 ? 1f : -1f;
         Vector3 wordPos = hitPoint + new Vector3(side * Random.Range(0.6f, 0.85f), Random.Range(-0.4f, -0.05f), -0.5f);
@@ -303,6 +316,7 @@ public class ExplosionController : MonoBehaviour
     static readonly string[] UmbrellaWords = { "휙!", "퍽!", "콕!" };
     static readonly string[] FistWords = { "퍽!", "빡!", "꽝!" };
     static readonly string[] RiceWords = { "쿵!", "꾹!", "철퍼덕!" };
+    static readonly string[] NoodleWords = { "촤악!", "후루룩!", "뜨거워!" };
 
     IEnumerator HitStop(float seconds)
     {
@@ -341,6 +355,8 @@ public class ExplosionController : MonoBehaviour
     {
         if (c == null) yield break;
         c.enabled = false;
+        var sway = c.GetComponent<Sway>();
+        if (sway != null) Destroy(sway); // stop swaying so the launch spin isn't fought
         Vector3 v = new Vector3(Random.value < 0.5f ? -6f : 6f, 8f, 2f);
         Vector3 spin = new Vector3(Random.Range(-360f, 360f), Random.Range(-360f, 360f), Random.Range(-540f, 540f));
         float t = 0f;

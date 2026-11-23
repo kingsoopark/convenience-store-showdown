@@ -4,5 +4,6 @@ public enum CustomerKind
     Gapjil = 1,   // suit-and-tie boss: steady provoking. Weak to the POS.
     Messy = 2,    // eats and spills, getting worse. Weak to the mop.
     Thrower = 3,  // throws cash at your face in bursts. Weak to the umbrella.
-    Beggar = 4    // pleads slowly and keeps swiping items off the counter. Weak to the rice ball.
+    Beggar = 4,   // pleads slowly and keeps swiping items off the counter. Weak to the rice ball.
+    Drunk = 5     // irregular, sudden outbursts; knocks products off the shelves. Weak to the instant noodles.
 }

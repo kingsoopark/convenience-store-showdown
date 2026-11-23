@@ -9,12 +9,14 @@ public static class CharacterBuilder
 {
     public static Transform Build(Transform parent, Color shirt, Color skin, CustomerKind kind = CustomerKind.Normal)
     {
+        if (kind == CustomerKind.Drunk) skin = Color.Lerp(skin, Palette.Props, 0.5f); // flushed red face
         switch (kind)
         {
             case CustomerKind.Gapjil: shirt = Palette.Shadow; break;    // dark suit
             case CustomerKind.Messy: shirt = Palette.Accent; break;     // yellow tee
             case CustomerKind.Thrower: shirt = Palette.Staff; break;    // cash green
             case CustomerKind.Beggar: shirt = Palette.Shelf; break;     // worn gray rags
+            case CustomerKind.Drunk: shirt = Palette.Counter; break;    // rumpled navy shirt
         }
 
         var root = new GameObject("Body").transform;
@@ -59,6 +61,9 @@ public static class CharacterBuilder
             case CustomerKind.Beggar:
                 AddBeggar(root);
                 break;
+            case CustomerKind.Drunk:
+                AddDrunk(root, skin);
+                break;
         }
 
         return root;
@@ -90,6 +95,26 @@ public static class CharacterBuilder
         Prim.Make(PrimitiveType.Cube, root, "Crumb1", Palette.SkinB, new Vector3(-0.07f, 1.57f, 0.245f), Vector3.one * 0.03f);
         Prim.Make(PrimitiveType.Cube, root, "Crumb2", Palette.SkinB, new Vector3(0.09f, 1.54f, 0.25f), Vector3.one * 0.03f);
         Prim.Make(PrimitiveType.Cube, root, "Crumb3", Palette.Props, new Vector3(0.0f, 1.5f, 0.255f), Vector3.one * 0.035f);
+    }
+
+    // Heavy eyelids, a big red nose, a loosened collar and a green bottle
+    static void AddDrunk(Transform root, Color faceSkin)
+    {
+        // Eyelids drooping over the eyes (face-colored)
+        Prim.Make(PrimitiveType.Cube, root, "LidL", faceSkin, new Vector3(-0.1f, 1.795f, 0.245f), new Vector3(0.11f, 0.06f, 0.03f));
+        Prim.Make(PrimitiveType.Cube, root, "LidR", faceSkin, new Vector3(0.1f, 1.795f, 0.245f), new Vector3(0.11f, 0.06f, 0.03f));
+        Prim.Make(PrimitiveType.Sphere, root, "Nose", Palette.Props, new Vector3(0f, 1.7f, 0.27f), Vector3.one * 0.1f);
+
+        // Loosened collar and a crooked tie
+        Prim.Make(PrimitiveType.Cube, root, "Collar", Palette.Wall, new Vector3(0f, 1.38f, 0.19f), new Vector3(0.3f, 0.07f, 0.06f));
+        var tie = Prim.Make(PrimitiveType.Cube, root, "Tie", Palette.Props, new Vector3(0.05f, 1.2f, 0.215f), new Vector3(0.1f, 0.36f, 0.04f));
+        tie.transform.localRotation = Quaternion.Euler(0f, 0f, -14f);
+
+        // Bottle in hand
+        Prim.Make(PrimitiveType.Cylinder, root, "Bottle", Palette.Staff, new Vector3(0.46f, 0.9f, 0.2f), new Vector3(0.1f, 0.15f, 0.1f));
+        Prim.Make(PrimitiveType.Cylinder, root, "BottleNeck", Palette.Staff, new Vector3(0.46f, 1.1f, 0.2f), new Vector3(0.045f, 0.07f, 0.045f));
+        Prim.Make(PrimitiveType.Sphere, root, "BottleCap", Palette.Accent, new Vector3(0.46f, 1.19f, 0.2f), Vector3.one * 0.05f);
+        Prim.Make(PrimitiveType.Cube, root, "BottleLabel", Palette.Wall, new Vector3(0.46f, 0.9f, 0.255f), new Vector3(0.09f, 0.1f, 0.012f));
     }
 
     // Beanie, patched rags, droopy brows, and a tin cup held out front

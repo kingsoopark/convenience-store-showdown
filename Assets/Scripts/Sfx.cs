@@ -11,7 +11,7 @@ public static class Sfx
     public enum Id
     {
         Scan, Pay, Provoke, Spill, Bill, Select, HitPos, HitMop, HitUmbrella,
-        Finisher, Boom, Star, Place, Turn, Wipe, Hum, HitRice
+        Finisher, Boom, Star, Place, Turn, Wipe, Hum, HitRice, HitNoodle, Crash
     }
 
     const int SampleRate = 44100;
@@ -156,6 +156,29 @@ public static class Sfx
                     float thud = 0.7f * Sine(Mathf.Lerp(140f, 70f, Mathf.Clamp01(t / 0.15f)), t) * Env(t, 0.002f, 0.07f);
                     float squish = 0.18f * Noise() * Env(t, 0.004f, 0.05f);
                     return thud + squish;
+                });
+            case Id.HitNoodle:
+                return Make("HitNoodle", 0.26f, t =>
+                {
+                    // hot splash: a wet slap then a fizzing hiss
+                    float slap = 0.5f * Sine(Mathf.Lerp(320f, 110f, Mathf.Clamp01(t / 0.1f)), t) * Env(t, 0.002f, 0.04f);
+                    float hiss = 0.3f * Noise() * Env(t, 0.004f, 0.09f);
+                    return slap + hiss;
+                });
+            case Id.Crash:
+                return Make("Crash", 0.5f, t =>
+                {
+                    // several things clattering off a shelf in quick succession
+                    float v = 0f;
+                    float[] at = { 0f, 0.05f, 0.11f, 0.19f, 0.27f };
+                    float[] ring = { 1900f, 2400f, 1500f, 2900f, 2100f };
+                    for (int i = 0; i < at.Length; i++)
+                    {
+                        float lt = t - at[i];
+                        if (lt < 0f) continue;
+                        v += 0.35f * Noise() * Env(lt, 0.001f, 0.025f) + 0.12f * Sine(ring[i], lt) * Env(lt, 0.001f, 0.07f);
+                    }
+                    return v;
                 });
             case Id.HitUmbrella:
                 return Make("HitUmbrella", 0.16f, t =>

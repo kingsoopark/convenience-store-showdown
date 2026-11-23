@@ -4,5 +4,6 @@ public enum WeaponKind
     Pos,
     Mop,
     Umbrella,
-    RiceBall
+    RiceBall,
+    CupNoodle
 }

@@ -71,8 +71,14 @@ public class IdleTasks : MonoBehaviour
         if (active == Kind.None && Time.time >= cooldownUntil && store.IsIdle
             && store.SecondsToNextCustomer > MinQuietSeconds)
         {
-            // Leftover spills from messy customers always come first.
-            Kind next = Stain.All.Count > 0 ? Kind.Clean : (Random.value < 0.5f ? Kind.Stock : Kind.Clean);
+            // Leftover mess always comes first: spills (messy eater) and toppled shelves (drunk).
+            bool spills = Stain.All.Count > 0;
+            bool toppled = ShelfProduct.FallenCount > 0;
+            Kind next;
+            if (spills && toppled) next = Random.value < 0.5f ? Kind.Clean : Kind.Stock;
+            else if (spills) next = Kind.Clean;
+            else if (toppled) next = Kind.Stock;
+            else next = Random.value < 0.5f ? Kind.Stock : Kind.Clean;
             Begin(next);
         }
     }
@@ -137,6 +143,8 @@ public class IdleTasks : MonoBehaviour
 
     void Complete()
     {
+        // Restocking also sets the toppled customer-side shelves back up.
+        if (active == Kind.Stock) ShelfProduct.RestoreAll();
         Debug.Log("[Tasks] Complete " + active);
         var store = StoreManager.Instance;
         if (store != null) store.AddScore(TaskBonus);

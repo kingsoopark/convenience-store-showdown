@@ -123,6 +123,10 @@ public class StoreManager : MonoBehaviour
     {
         "한 번만 봐주세요~", "천 원만요...", "배가 너무 고파요ㅠ", "이거 하나만 주세요~", "복 받으실 거예요!"
     };
+    static readonly string[] DrunkLines =
+    {
+        "딸꾹! 한 잔 더!", "내가 누군 줄 알아~ 딸꾹", "여기 어디야~?", "야~ 한잔하자~", "으헤헤헤헤", "비틀비틀~"
+    };
     const float SnatchSeconds = 1.4f;
     const int SnatchPenalty = 30;
     const float SnatchGaugeBump = 0.1f;
@@ -181,11 +185,12 @@ public class StoreManager : MonoBehaviour
         CustomerKind kind = CustomerKind.Normal;
         if (rude)
         {
-            kind = rudeSpawned < 4 ? (CustomerKind)(rudeSpawned + 1) : (CustomerKind)Random.Range(1, 5);
+            kind = rudeSpawned < 5 ? (CustomerKind)(rudeSpawned + 1) : (CustomerKind)Random.Range(1, 6);
             rudeSpawned++;
         }
         var body = CharacterBuilder.Build(go.transform, Palette.RandomShirt(), Palette.RandomSkin(), kind);
         body.gameObject.AddComponent<Wobble>();
+        if (kind == CustomerKind.Drunk) go.AddComponent<Sway>();
         c.Kind = kind;
         c.Body = body;
         c.Arrived += OnArrived;
@@ -252,6 +257,15 @@ public class StoreManager : MonoBehaviour
                     lines = ThrowerLines;
                     MoneyBill.Spray(c.transform.position + new Vector3(0f, 1.3f, -0.3f), 5);
                     Sfx.Play(Sfx.Id.Bill, 0.9f, Random.Range(0.95f, 1.1f));
+                    break;
+                case CustomerKind.Drunk:
+                    // Unpredictable: gaps of 0.5-3.4 s, mostly small jabs with the odd sudden big one,
+                    // and every outburst sends a few products crashing off the shelves behind him.
+                    add = Random.value < 0.25f ? Random.Range(0.22f, 0.3f) : Random.Range(0.05f, 0.12f);
+                    wait = Random.Range(0.5f, 3.4f);
+                    lines = DrunkLines;
+                    ShelfProduct.KnockDown(Random.Range(2, 4));
+                    Sfx.Play(Sfx.Id.Crash, 0.9f, Random.Range(0.9f, 1.1f));
                     break;
                 case CustomerKind.Beggar:
                     // Slow, clingy pleading; each plea swipes an item off the counter (scan it in time to save it).
