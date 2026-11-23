@@ -52,7 +52,9 @@ public class ViewController : MonoBehaviour
         if (dayOver) targetYaw = 0f;
 
         var kb = Keyboard.current;
-        if (!dayOver && kb != null && kb.spaceKey.wasPressedThisFrame)
+        // Space is the barrage button during an explosion, so turning around is disabled then.
+        bool exploding = ExplosionController.Instance != null && ExplosionController.Instance.Active;
+        if (!dayOver && !exploding && kb != null && kb.spaceKey.wasPressedThisFrame)
         {
             targetYaw = AtShelf ? 0f : 180f;
         }

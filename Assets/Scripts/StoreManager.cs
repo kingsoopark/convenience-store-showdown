@@ -27,6 +27,37 @@ public class StoreManager : MonoBehaviour
         Score += points;
     }
 
+    public Customer CurrentCustomer { get { return current; } }
+    public bool Exploding { get; private set; }
+
+    /// <summary>Called when the clerk snaps: clears the counter and freezes normal checkout.</summary>
+    public void BeginExplosion()
+    {
+        Exploding = true;
+        foreach (var item in activeItems)
+        {
+            if (item != null) Destroy(item.gameObject);
+        }
+        activeItems.Clear();
+        remaining = 0;
+        if (Pay != null) Pay.SetReady(false);
+    }
+
+    /// <summary>The customer has been launched: score it, free the counter and advance the line.</summary>
+    public void FinishExplosion(Customer c, int points)
+    {
+        Score += points;
+        Served++;
+        current = null;
+        if (queue.Count > 0 && queue[0] == c) queue.RemoveAt(0); else queue.Remove(c);
+        for (int i = 0; i < queue.Count; i++)
+        {
+            queue[i].WalkTo(Slots[i]);
+        }
+        if (MentalGauge.Instance != null) MentalGauge.Instance.End();
+        Exploding = false;
+    }
+
     // First-person set: camera at z=0, counter at z~1.45, the customer being served stands across it.
     static readonly Vector3 SpawnPoint = new Vector3(-9f, 0f, 4.8f);
     static readonly Vector3[] Slots =
@@ -154,7 +185,7 @@ public class StoreManager : MonoBehaviour
     IEnumerator RudeRoutine(Customer c)
     {
         yield return new WaitForSeconds(FirstProvokeDelay);
-        while (current == c && !DayOver)
+        while (current == c && !DayOver && !Exploding)
         {
             Provoke(c);
             yield return new WaitForSeconds(MentalGauge.Instance.AtLimit ? LimitProvokeInterval : ProvokeInterval);
@@ -195,7 +226,7 @@ public class StoreManager : MonoBehaviour
 
     void OnPay()
     {
-        if (current == null || remaining > 0 || DayOver) return;
+        if (current == null || remaining > 0 || DayOver || Exploding) return;
 
         var c = current;
         float seconds = Time.time - c.checkoutStart;

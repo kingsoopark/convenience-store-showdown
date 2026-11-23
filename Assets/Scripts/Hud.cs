@@ -15,6 +15,9 @@ public class Hud : MonoBehaviour
     RectTransform barRoot;
     RectTransform fillRect;
     Image fillImage;
+    TextMeshProUGUI centerText;
+    TextMeshProUGUI explodeText;
+    Image flashImage;
 
     void Awake()
     {
@@ -42,6 +45,23 @@ public class Hud : MonoBehaviour
         hintText.rectTransform.sizeDelta = new Vector2(900f, 80f);
 
         BuildPatienceBar(canvasGo.transform);
+
+        centerText = MakeText("Center", canvasGo.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -170f), TextAlignmentOptions.Center, 84f);
+        centerText.rectTransform.sizeDelta = new Vector2(1600f, 320f);
+        explodeText = MakeText("Explode", canvasGo.transform, new Vector2(0.5f, 0f), new Vector2(0f, 200f), TextAlignmentOptions.Bottom, 72f);
+        explodeText.color = Palette.Props;
+        explodeText.rectTransform.sizeDelta = new Vector2(1200f, 110f);
+
+        var flashGo = new GameObject("Flash", typeof(RectTransform), typeof(Image));
+        flashGo.transform.SetParent(canvasGo.transform, false);
+        var flashRect = flashGo.GetComponent<RectTransform>();
+        flashRect.anchorMin = Vector2.zero;
+        flashRect.anchorMax = Vector2.one;
+        flashRect.offsetMin = Vector2.zero;
+        flashRect.offsetMax = Vector2.zero;
+        flashImage = flashGo.GetComponent<Image>();
+        flashImage.color = new Color(1f, 1f, 1f, 0f);
+        flashImage.raycastTarget = false;
     }
 
     void BuildPatienceBar(Transform parent)
@@ -119,6 +139,13 @@ public class Hud : MonoBehaviour
         dayText.text = "DAY 1";
         taskText.text = IdleTasks.Instance != null && !m.DayOver ? IdleTasks.Instance.Hint : "";
         hintText.text = m.DayOver ? "" : "SPACE: TURN AROUND";
+
+        var explosion = ExplosionController.Instance;
+        centerText.text = explosion != null && !m.DayOver ? explosion.CenterText : "";
+        flashImage.color = new Color(1f, 1f, 1f, explosion != null ? explosion.Flash * 0.85f : 0f);
+        bool canExplode = explosion != null && explosion.CanStart();
+        explodeText.text = canExplode ? "E: EXPLODE!" : "";
+        if (canExplode) explodeText.rectTransform.localScale = Vector3.one * (1f + 0.08f * Mathf.Sin(Time.unscaledTime * 10f));
 
         var gauge = MentalGauge.Instance;
         bool showBar = gauge != null && gauge.Active && !m.DayOver;

@@ -18,6 +18,7 @@ public class StoreBootstrap : MonoBehaviour
         BuildBackShelf();
 
         gameObject.AddComponent<MentalGauge>();
+        gameObject.AddComponent<ExplosionController>();
         gameObject.AddComponent<ViewController>();
         gameObject.AddComponent<IdleTasks>();
         var store = gameObject.AddComponent<StoreManager>();

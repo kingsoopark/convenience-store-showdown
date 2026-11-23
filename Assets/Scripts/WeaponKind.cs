@@ -1,0 +1,7 @@
+public enum WeaponKind
+{
+    None,
+    Pos,
+    Mop,
+    Umbrella
+}
