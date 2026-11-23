@@ -3,21 +3,31 @@ using UnityEngine;
 /// <summary>
 /// Builds a stylized primitive person. Local +Z is the front, feet at the origin, ~1.9 m tall.
 /// Rotate the root 180 degrees on Y to face the first-person camera.
+/// Each rude type gets a silhouette-level gimmick so you can tell them apart at a glance.
 /// </summary>
 public static class CharacterBuilder
 {
-    public static Transform Build(Transform parent, Color shirt, Color skin, bool rude = false)
+    public static Transform Build(Transform parent, Color shirt, Color skin, CustomerKind kind = CustomerKind.Normal)
     {
-        if (rude) shirt = Palette.Shadow; // dark suit marks the entitled boss type
+        switch (kind)
+        {
+            case CustomerKind.Gapjil: shirt = Palette.Shadow; break;    // dark suit
+            case CustomerKind.Messy: shirt = Palette.Accent; break;     // yellow tee
+            case CustomerKind.Thrower: shirt = Palette.Staff; break;    // cash green
+        }
+
         var root = new GameObject("Body").transform;
         root.SetParent(parent, false);
+
+        bool messy = kind == CustomerKind.Messy;
 
         // Legs (tapered, slightly splayed)
         Prim.Make(PrimitiveType.Capsule, root, "LegL", Palette.Counter, new Vector3(-0.15f, 0.32f, 0f), new Vector3(0.2f, 0.32f, 0.2f));
         Prim.Make(PrimitiveType.Capsule, root, "LegR", Palette.Counter, new Vector3(0.15f, 0.32f, 0f), new Vector3(0.2f, 0.32f, 0.2f));
 
-        // Torso (egg)
-        Prim.Make(PrimitiveType.Capsule, root, "Torso", shirt, new Vector3(0f, 1.0f, 0f), new Vector3(0.64f, 0.46f, 0.42f));
+        // Torso (egg) - the messy eater is rounder
+        Prim.Make(PrimitiveType.Capsule, root, "Torso", shirt, new Vector3(0f, 1.0f, 0f),
+            new Vector3(messy ? 0.82f : 0.64f, 0.46f, messy ? 0.5f : 0.42f));
 
         // Arms and hands
         var armL = Prim.Make(PrimitiveType.Capsule, root, "ArmL", shirt, new Vector3(-0.42f, 1.05f, 0f), new Vector3(0.14f, 0.34f, 0.14f));
@@ -31,18 +41,67 @@ public static class CharacterBuilder
         Prim.Make(PrimitiveType.Sphere, root, "Head", skin, new Vector3(0f, 1.72f, 0f), new Vector3(0.54f, 0.5f, 0.5f));
         Prim.Make(PrimitiveType.Sphere, root, "EyeL", Palette.Shadow, new Vector3(-0.1f, 1.76f, 0.23f), new Vector3(0.07f, 0.09f, 0.05f));
         Prim.Make(PrimitiveType.Sphere, root, "EyeR", Palette.Shadow, new Vector3(0.1f, 1.76f, 0.23f), new Vector3(0.07f, 0.09f, 0.05f));
-        Prim.Make(PrimitiveType.Cube, root, "Mouth", Palette.Shadow, new Vector3(0f, 1.62f, 0.245f), new Vector3(0.14f, 0.03f, 0.02f));
+        Prim.Make(PrimitiveType.Cube, root, "Mouth", Palette.Shadow, new Vector3(0f, 1.62f, 0.245f),
+            messy ? new Vector3(0.2f, 0.07f, 0.02f) : new Vector3(0.14f, 0.03f, 0.02f));
 
-        if (rude)
+        switch (kind)
         {
-            // Yellow tie and angry brows (inner ends low)
-            Prim.Make(PrimitiveType.Cube, root, "Tie", Palette.Accent, new Vector3(0f, 1.2f, 0.2f), new Vector3(0.12f, 0.42f, 0.05f));
-            var browL = Prim.Make(PrimitiveType.Cube, root, "BrowL", Palette.Shadow, new Vector3(-0.1f, 1.86f, 0.235f), new Vector3(0.17f, 0.035f, 0.03f));
-            browL.transform.localRotation = Quaternion.Euler(0f, 0f, -22f);
-            var browR = Prim.Make(PrimitiveType.Cube, root, "BrowR", Palette.Shadow, new Vector3(0.1f, 1.86f, 0.235f), new Vector3(0.17f, 0.035f, 0.03f));
-            browR.transform.localRotation = Quaternion.Euler(0f, 0f, 22f);
+            case CustomerKind.Gapjil:
+                AddGapjil(root);
+                break;
+            case CustomerKind.Messy:
+                AddMessy(root);
+                break;
+            case CustomerKind.Thrower:
+                AddThrower(root);
+                break;
         }
 
         return root;
+    }
+
+    // Yellow tie and angry brows (inner ends low)
+    static void AddGapjil(Transform root)
+    {
+        Prim.Make(PrimitiveType.Cube, root, "Tie", Palette.Accent, new Vector3(0f, 1.2f, 0.2f), new Vector3(0.12f, 0.42f, 0.05f));
+        var browL = Prim.Make(PrimitiveType.Cube, root, "BrowL", Palette.Shadow, new Vector3(-0.1f, 1.86f, 0.235f), new Vector3(0.17f, 0.035f, 0.03f));
+        browL.transform.localRotation = Quaternion.Euler(0f, 0f, -22f);
+        var browR = Prim.Make(PrimitiveType.Cube, root, "BrowR", Palette.Shadow, new Vector3(0.1f, 1.86f, 0.235f), new Vector3(0.17f, 0.035f, 0.03f));
+        browR.transform.localRotation = Quaternion.Euler(0f, 0f, 22f);
+    }
+
+    // Sauce stains on the shirt, a burger in hand, crumbs on the face
+    static void AddMessy(Transform root)
+    {
+        Prim.Make(PrimitiveType.Sphere, root, "Stain1", Palette.Props, new Vector3(-0.17f, 1.1f, 0.26f), new Vector3(0.1f, 0.1f, 0.03f));
+        Prim.Make(PrimitiveType.Sphere, root, "Stain2", Palette.Props, new Vector3(0.12f, 0.88f, 0.27f), new Vector3(0.13f, 0.09f, 0.03f));
+        Prim.Make(PrimitiveType.Sphere, root, "Stain3", Palette.Props, new Vector3(0.24f, 1.25f, 0.23f), new Vector3(0.08f, 0.08f, 0.03f));
+
+        // Burger held out front
+        Prim.Make(PrimitiveType.Sphere, root, "BunBottom", Palette.SkinB, new Vector3(0.46f, 0.82f, 0.24f), new Vector3(0.22f, 0.07f, 0.22f));
+        Prim.Make(PrimitiveType.Cylinder, root, "Patty", Palette.Shadow, new Vector3(0.46f, 0.88f, 0.24f), new Vector3(0.21f, 0.025f, 0.21f));
+        Prim.Make(PrimitiveType.Cylinder, root, "Lettuce", Palette.Staff, new Vector3(0.46f, 0.915f, 0.24f), new Vector3(0.23f, 0.012f, 0.23f));
+        Prim.Make(PrimitiveType.Sphere, root, "BunTop", Palette.SkinB, new Vector3(0.46f, 0.98f, 0.24f), new Vector3(0.22f, 0.1f, 0.22f));
+
+        Prim.Make(PrimitiveType.Cube, root, "Crumb1", Palette.SkinB, new Vector3(-0.07f, 1.57f, 0.245f), Vector3.one * 0.03f);
+        Prim.Make(PrimitiveType.Cube, root, "Crumb2", Palette.SkinB, new Vector3(0.09f, 1.54f, 0.25f), Vector3.one * 0.03f);
+        Prim.Make(PrimitiveType.Cube, root, "Crumb3", Palette.Props, new Vector3(0.0f, 1.5f, 0.255f), Vector3.one * 0.035f);
+    }
+
+    // Shades, a gold chain, and a fat wad of cash
+    static void AddThrower(Transform root)
+    {
+        Prim.Make(PrimitiveType.Cube, root, "Shades", Palette.Shadow, new Vector3(0f, 1.77f, 0.245f), new Vector3(0.36f, 0.075f, 0.04f));
+        Vector3[] chain =
+        {
+            new Vector3(-0.16f, 1.28f, 0.25f), new Vector3(-0.08f, 1.2f, 0.27f), new Vector3(0f, 1.17f, 0.28f),
+            new Vector3(0.08f, 1.2f, 0.27f), new Vector3(0.16f, 1.28f, 0.25f)
+        };
+        for (int i = 0; i < chain.Length; i++)
+        {
+            Prim.Make(PrimitiveType.Sphere, root, "Chain" + i, Palette.Accent, chain[i], Vector3.one * 0.045f);
+        }
+        Prim.Make(PrimitiveType.Cylinder, root, "CashRoll", Palette.Staff, new Vector3(-0.46f, 0.82f, 0.2f), new Vector3(0.13f, 0.07f, 0.13f));
+        Prim.Make(PrimitiveType.Cylinder, root, "CashBand", Palette.Accent, new Vector3(-0.46f, 0.82f, 0.2f), new Vector3(0.135f, 0.02f, 0.135f));
     }
 }

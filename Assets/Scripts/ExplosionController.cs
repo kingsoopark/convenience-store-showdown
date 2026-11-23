@@ -191,7 +191,7 @@ public class ExplosionController : MonoBehaviour
 
         // ---- 4. Launch ----
         CurrentPhase = Phase.Launch;
-        bool matchup = weapon == WeaponKind.Pos; // the only boss type in this slice is the POS-weak "Hanmal Gapjil"
+        bool matchup = IsMatchup(weapon, c.Kind);
         int points = Mathf.RoundToInt(gaugeValue * 100f)
                      + Mathf.Min(hits * 2, MaxHitPoints)
                      + (finisherOk ? FinisherBonus : 0)
@@ -202,7 +202,8 @@ public class ExplosionController : MonoBehaviour
         Flash = 1f;
         if (ViewController.Instance != null) ViewController.Instance.Shake(3f, 0.45f);
         BurstPiece.Spawn(hitPoint, Palette.Accent, 24, 7f);
-        CenterText = (matchup ? "PERFECT MATCH!\n" : "") + "BOOM!  +" + points;
+        if (matchup) ApplyMatchupEffect(c.Kind, hitPoint);
+        CenterText = (matchup ? MatchupText(c.Kind) + "\n" : "") + "BOOM!  +" + points;
         store.FinishExplosion(c, points);
         yield return LaunchCustomer(c);
 
@@ -210,6 +211,41 @@ public class ExplosionController : MonoBehaviour
         CenterText = "";
         if (picked != null) Destroy(picked.gameObject);
         CurrentPhase = Phase.Idle;
+    }
+
+    // Each boss has one weak spot: POS vs the suit, mop vs the messy eater, umbrella vs the cash thrower.
+    static bool IsMatchup(WeaponKind weapon, CustomerKind kind)
+    {
+        return (weapon == WeaponKind.Pos && kind == CustomerKind.Gapjil)
+            || (weapon == WeaponKind.Mop && kind == CustomerKind.Messy)
+            || (weapon == WeaponKind.Umbrella && kind == CustomerKind.Thrower);
+    }
+
+    static string MatchupText(CustomerKind kind)
+    {
+        switch (kind)
+        {
+            case CustomerKind.Messy: return "CLEAN SWEEP!";
+            case CustomerKind.Thrower: return "MONEY SHOWER!";
+            default: return "RECEIPT SLAM!";
+        }
+    }
+
+    static void ApplyMatchupEffect(CustomerKind kind, Vector3 hitPoint)
+    {
+        switch (kind)
+        {
+            case CustomerKind.Messy:
+                Stain.ClearAll(); // the mop wipes the whole counter
+                BurstPiece.Spawn(hitPoint, Palette.ShirtB, 22, 6f);
+                break;
+            case CustomerKind.Thrower:
+                MoneyBill.Fountain(hitPoint, 40);
+                break;
+            default:
+                BurstPiece.Spawn(hitPoint, Palette.Wall, 22, 6f); // flying receipts
+                break;
+        }
     }
 
     void OnHit(Customer c, WeaponProp weapon, WeaponKind kind, Vector3 hitPoint, int hitNumber)

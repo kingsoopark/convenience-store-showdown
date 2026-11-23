@@ -12,6 +12,7 @@ public class IdleTasks : MonoBehaviour
 
     const int TaskBonus = 50;
     const float MinQuietSeconds = 4f;
+    const int MaxCleanStains = 4;
 
     // Stocking: crate next to the clerk's back shelf (world space, behind the camera)
     static readonly Vector3[] CrateSpots =
@@ -20,7 +21,7 @@ public class IdleTasks : MonoBehaviour
         new Vector3(0.85f, 1.17f, -1.5f),
         new Vector3(1.15f, 1.17f, -1.5f)
     };
-    // Cleaning: spills on the counter top
+    // Cleaning: spills on the counter top (used when there are no leftover spills)
     static readonly Vector3[] StainSpots =
     {
         new Vector3(-0.8f, 1.072f, 1.7f),
@@ -33,6 +34,7 @@ public class IdleTasks : MonoBehaviour
     float cooldownUntil;
     Transform root;
     readonly List<GameObject> spawned = new List<GameObject>();
+    readonly List<Stain> taskStains = new List<Stain>();
 
     void Awake()
     {
@@ -58,10 +60,20 @@ public class IdleTasks : MonoBehaviour
             return;
         }
 
+        if (active == Kind.Clean)
+        {
+            // Stains can also vanish another way (e.g. a mop sweep); the chore is done when none are left.
+            taskStains.RemoveAll(s => s == null);
+            if (taskStains.Count == 0) Complete();
+            return;
+        }
+
         if (active == Kind.None && Time.time >= cooldownUntil && store.IsIdle
             && store.SecondsToNextCustomer > MinQuietSeconds)
         {
-            Begin(Random.value < 0.5f ? Kind.Stock : Kind.Clean);
+            // Leftover spills from messy customers always come first.
+            Kind next = Stain.All.Count > 0 ? Kind.Clean : (Random.value < 0.5f ? Kind.Stock : Kind.Clean);
+            Begin(next);
         }
     }
 
@@ -78,30 +90,53 @@ public class IdleTasks : MonoBehaviour
             for (int i = 0; i < remaining; i++)
             {
                 var item = StockItem.Create(root, colors[Random.Range(0, colors.Length)], CrateSpots[i]);
-                item.Placed += OnPartDone;
+                item.Placed += OnStockPlaced;
                 spawned.Add(item.gameObject);
             }
             Hint = "STOCK THE SHELF  -  SPACE TO TURN";
         }
         else
         {
-            for (int i = 0; i < remaining; i++)
+            taskStains.Clear();
+            if (Stain.All.Count > 0)
             {
-                var stain = Stain.Create(root, StainSpots[i], Random.Range(0.85f, 1.15f));
-                stain.Cleaned += OnPartDone;
-                spawned.Add(stain.gameObject);
+                // Wipe up what the customers left behind.
+                foreach (var s in Stain.All)
+                {
+                    if (taskStains.Count >= MaxCleanStains) break;
+                    taskStains.Add(s);
+                }
             }
+            else
+            {
+                for (int i = 0; i < StainSpots.Length; i++)
+                {
+                    var stain = Stain.Create(root, StainSpots[i], Random.Range(0.85f, 1.15f));
+                    spawned.Add(stain.gameObject);
+                    taskStains.Add(stain);
+                }
+            }
+            foreach (var s in taskStains) s.Cleaned += OnStainCleaned;
             Hint = "WIPE THE SPILLS  -  HOLD CLICK AND SCRUB";
         }
         Debug.Log("[Tasks] Begin " + kind);
     }
 
-    void OnPartDone(Object _)
+    void OnStockPlaced(StockItem _)
     {
-        if (active == Kind.None) return;
+        if (active != Kind.Stock) return;
         remaining--;
-        if (remaining > 0) return;
+        if (remaining <= 0) Complete();
+    }
 
+    void OnStainCleaned(Stain s)
+    {
+        taskStains.Remove(s);
+        // Completion is detected in Update once the list is empty.
+    }
+
+    void Complete()
+    {
         Debug.Log("[Tasks] Complete " + active);
         var store = StoreManager.Instance;
         if (store != null) store.AddScore(TaskBonus);
@@ -111,6 +146,7 @@ public class IdleTasks : MonoBehaviour
     void Finish()
     {
         foreach (var slot in ShelfSlot.All) slot.Close();
+        taskStains.Clear();
         active = Kind.None;
         Hint = "";
         cooldownUntil = Time.time + 2f;

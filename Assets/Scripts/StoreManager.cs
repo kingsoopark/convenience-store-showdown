@@ -92,6 +92,15 @@ public class StoreManager : MonoBehaviour
     {
         "HURRY UP!", "WHAT TOOK SO LONG!?", "I'M A VIP HERE!", "GET ME THE MANAGER!", "SERVE ME FIRST!"
     };
+    static readonly string[] MessyLines =
+    {
+        "NOM NOM NOM", "SLURP!", "*BURP*", "OOPS, SPILLED!", "MMM, SAUCY!", "CHOMP CHOMP"
+    };
+    static readonly string[] ThrowerLines =
+    {
+        "CATCH!", "KEEP THE CHANGE!", "MONEY TALKS!", "MAKE IT RAIN!", "HERE'S MY TIP!"
+    };
+    int rudeSpawned;
 
     void Awake()
     {
@@ -139,11 +148,18 @@ public class StoreManager : MonoBehaviour
         go.transform.rotation = Quaternion.Euler(0f, 180f, 0f); // face the clerk (camera)
         var c = go.AddComponent<Customer>();
         // The second customer is always rude so the player meets the mechanic early; later ones 35% of the time.
+        // The first three rude customers introduce each type in turn; after that it is random.
         bool rude = spawnCount == 1 || (spawnCount > 1 && Random.value < 0.35f);
         spawnCount++;
-        var body = CharacterBuilder.Build(go.transform, Palette.RandomShirt(), Palette.RandomSkin(), rude);
+        CustomerKind kind = CustomerKind.Normal;
+        if (rude)
+        {
+            kind = rudeSpawned < 3 ? (CustomerKind)(rudeSpawned + 1) : (CustomerKind)Random.Range(1, 4);
+            rudeSpawned++;
+        }
+        var body = CharacterBuilder.Build(go.transform, Palette.RandomShirt(), Palette.RandomSkin(), kind);
         body.gameObject.AddComponent<Wobble>();
-        c.IsRude = rude;
+        c.Kind = kind;
         c.Body = body;
         c.Arrived += OnArrived;
         queue.Add(c);
@@ -184,24 +200,53 @@ public class StoreManager : MonoBehaviour
 
     IEnumerator RudeRoutine(Customer c)
     {
-        yield return new WaitForSeconds(FirstProvokeDelay);
+        var gauge = MentalGauge.Instance;
+        yield return new WaitForSeconds(c.Kind == CustomerKind.Thrower ? 0.9f : FirstProvokeDelay);
+        int n = 0;
         while (current == c && !DayOver && !Exploding)
         {
-            Provoke(c);
-            yield return new WaitForSeconds(MentalGauge.Instance.AtLimit ? LimitProvokeInterval : ProvokeInterval);
+            float add;
+            float wait;
+            string[] lines;
+            switch (c.Kind)
+            {
+                case CustomerKind.Messy:
+                    // Gets worse the longer he eats: bigger hits, shorter gaps, and every bite leaves a spill.
+                    add = Mathf.Min(0.10f + 0.05f * n, 0.28f);
+                    wait = Mathf.Max(0.9f, 2.4f - 0.3f * n);
+                    lines = MessyLines;
+                    Stain.Spill(transform);
+                    break;
+                case CustomerKind.Thrower:
+                    // Short, hard bursts of three throws, then a breather.
+                    add = Random.Range(0.12f, 0.18f);
+                    wait = n % 3 == 2 ? 2.0f : 0.45f;
+                    lines = ThrowerLines;
+                    MoneyBill.Spray(c.transform.position + new Vector3(0f, 1.3f, -0.3f), 7);
+                    break;
+                default:
+                    add = Random.Range(0.15f, 0.25f);
+                    wait = ProvokeInterval;
+                    lines = RudeLines;
+                    break;
+            }
+
+            Provoke(c, add, lines[Random.Range(0, lines.Length)]);
+            n++;
+            if (gauge.AtLimit) wait = Mathf.Min(wait, LimitProvokeInterval);
+            yield return new WaitForSeconds(wait);
         }
     }
 
-    void Provoke(Customer c)
+    void Provoke(Customer c, float amount, string line)
     {
         var gauge = MentalGauge.Instance;
-        gauge.Add(Random.Range(0.15f, 0.25f));
-        string line = RudeLines[Random.Range(0, RudeLines.Length)];
+        gauge.Add(amount);
         // Beside the head (customer is rotated 180 deg, so local -x is screen right): clear of the top HUD.
         SpeechBubble.Create(c.transform, line, new Vector3(-1.5f, 1.9f, 0f), 1.4f);
         if (c.Body != null) StartCoroutine(AngryShake(c.Body, 0.3f));
         if (ViewController.Instance != null) ViewController.Instance.Shake(gauge.AtLimit ? 1.2f : 0.45f, 0.3f);
-        Debug.Log("[Store] Provoke \"" + line + "\" gauge=" + gauge.Value.ToString("F2"));
+        Debug.Log("[Store] Provoke " + c.Kind + " \"" + line + "\" +" + amount.ToString("F2") + " gauge=" + gauge.Value.ToString("F2"));
     }
 
     IEnumerator AngryShake(Transform t, float seconds)

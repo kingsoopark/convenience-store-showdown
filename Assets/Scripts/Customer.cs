@@ -8,7 +8,8 @@ public class Customer : MonoBehaviour
     public State state { get; private set; }
     public System.Action<Customer> Arrived;
     public float checkoutStart;
-    public bool IsRude;
+    public CustomerKind Kind;
+    public bool IsRude { get { return Kind != CustomerKind.Normal; } }
     public Transform Body;
 
     const float Speed = 6f;
