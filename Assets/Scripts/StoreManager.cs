@@ -109,15 +109,15 @@ public class StoreManager : MonoBehaviour
     const float PatienceBonusScale = 60f;
     static readonly string[] RudeLines =
     {
-        "HURRY UP!", "WHAT TOOK SO LONG!?", "I'M A VIP HERE!", "GET ME THE MANAGER!", "SERVE ME FIRST!"
+        "빨리빨리 해!", "이거 왜 이렇게 오래 걸려?", "내가 누군지 알아?", "점장 불러와!", "나부터 계산해!"
     };
     static readonly string[] MessyLines =
     {
-        "NOM NOM NOM", "SLURP!", "*BURP*", "OOPS, SPILLED!", "MMM, SAUCY!", "CHOMP CHOMP"
+        "냠냠냠", "후루룩!", "*꺼억*", "어머, 흘렸네!", "소스 맛있다~", "쩝쩝"
     };
     static readonly string[] ThrowerLines =
     {
-        "CATCH!", "KEEP THE CHANGE!", "MONEY TALKS!", "MAKE IT RAIN!", "HERE'S MY TIP!"
+        "받아!", "거스름돈 필요 없어!", "돈이 말한다!", "돈비 내린다!", "팁이다!"
     };
     int rudeSpawned;
     SpeechBubble lastBubble;

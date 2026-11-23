@@ -36,7 +36,7 @@ public class ResultsScreen : MonoBehaviour
         }
 
         bool canRestart = t >= StoreManager.RestartDelay;
-        footer.text = canRestart ? "CLICK TO PLAY AGAIN" : "";
+        footer.text = canRestart ? "클릭해서 다시 하기" : "";
         if (canRestart) footer.rectTransform.localScale = Vector3.one * (1f + 0.05f * Mathf.Sin(Time.unscaledTime * 6f));
     }
 
@@ -63,7 +63,7 @@ public class ResultsScreen : MonoBehaviour
         Panel(root.transform, "Card", Vector2.zero, new Vector2(970f, 890f), Palette.Wall);
 
         var title = Hud.MakeText("Title", root.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, 372f), TextAlignmentOptions.Center, 84f);
-        title.text = "DAY " + StoreManager.DayNumber + " CLEAR!";
+        title.text = StoreManager.DayNumber + "일차 클리어!";
         title.rectTransform.sizeDelta = new Vector2(900f, 120f);
 
         // Stars: dark outline layer behind, gray empty, gold fill pops in on top
@@ -84,16 +84,16 @@ public class ResultsScreen : MonoBehaviour
         stats.lineSpacing = 4f;
         stats.outlineWidth = 0f;
         stats.text =
-            "CUSTOMERS SERVED<pos=74%>" + store.Served + "\n" +
-            "BOSSES BEATEN<pos=74%>" + (store.Explosions + store.PatientWins) + "\n" +
-            "BEST COMBO<pos=74%>x" + store.BestCombo + "\n" +
-            "TOTAL SCORE<pos=74%>" + store.Score + "\n" +
-            "STAR SCORE<pos=74%>" + store.StarScore + "\n" +
-            "<color=#" + ColorUtility.ToHtmlStringRGB(Palette.Props) + ">COINS<pos=74%>+" + store.CoinsEarned + "</color>\n" +
-            "COIN TOTAL<pos=74%>" + StoreManager.TotalCoins;
+            "응대한 손님<pos=74%>" + store.Served + "\n" +
+            "물리친 진상<pos=74%>" + (store.Explosions + store.PatientWins) + "\n" +
+            "최고 콤보<pos=74%>x" + store.BestCombo + "\n" +
+            "총점<pos=74%>" + store.Score + "\n" +
+            "별 점수<pos=74%>" + store.StarScore + "\n" +
+            "<color=#" + ColorUtility.ToHtmlStringRGB(Palette.Props) + ">코인<pos=74%>+" + store.CoinsEarned + "</color>\n" +
+            "코인 합계<pos=74%>" + StoreManager.TotalCoins;
 
         var hint = Hud.MakeText("StarHint", root.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -300f), TextAlignmentOptions.Center, 28f);
-        hint.text = "STARS AT " + StoreManager.TwoStarScore + " AND " + StoreManager.ThreeStarScore + " STAR SCORE";
+        hint.text = "별 점수 " + StoreManager.TwoStarScore + "점에서 별 2개, " + StoreManager.ThreeStarScore + "점에서 별 3개";
         hint.rectTransform.sizeDelta = new Vector2(900f, 50f);
         hint.color = Palette.Counter;
         hint.outlineWidth = 0f;

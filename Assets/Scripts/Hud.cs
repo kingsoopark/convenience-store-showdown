@@ -102,11 +102,12 @@ public class Hud : MonoBehaviour
         markImg.color = Palette.Wall;
         markImg.raycastTarget = false;
 
-        var label = MakeText("Label", rootGo.transform, new Vector2(0.5f, 0.5f), Vector2.zero, TextAlignmentOptions.Center, 28f);
-        label.text = "PATIENCE";
+        // Off to the left so the 50% marker in the middle doesn't cut through the word
+        var label = MakeText("Label", rootGo.transform, new Vector2(0.5f, 0.5f), new Vector2(-270f, 0f), TextAlignmentOptions.Center, 28f);
+        label.text = "인내심";
         label.color = Palette.Wall;
         label.outlineWidth = 0f;
-        label.rectTransform.sizeDelta = new Vector2(400f, 44f);
+        label.rectTransform.sizeDelta = new Vector2(200f, 44f);
 
         rootGo.SetActive(false);
     }
@@ -141,15 +142,15 @@ public class Hud : MonoBehaviour
 
         int minutes = (int)(m.TimeLeft / 60f);
         int seconds = (int)(m.TimeLeft % 60f);
-        dayText.text = "DAY " + StoreManager.DayNumber;
+        dayText.text = StoreManager.DayNumber + "일차";
         taskText.text = IdleTasks.Instance != null && !m.DayOver ? IdleTasks.Instance.Hint : "";
-        hintText.text = m.DayOver ? "" : "SPACE: TURN AROUND";
+        hintText.text = m.DayOver ? "" : "스페이스: 뒤돌아보기";
 
         var explosion = ExplosionController.Instance;
         centerText.text = explosion != null && !m.DayOver ? explosion.CenterText : "";
         flashImage.color = new Color(1f, 1f, 1f, explosion != null ? explosion.Flash * 0.85f : 0f);
         bool canExplode = explosion != null && explosion.CanStart();
-        explodeText.text = canExplode ? "E: EXPLODE!" : "";
+        explodeText.text = canExplode ? "E: 참교육!" : "";
         if (canExplode) explodeText.rectTransform.localScale = Vector3.one * (1f + 0.08f * Mathf.Sin(Time.unscaledTime * 10f));
 
         var gauge = MentalGauge.Instance;
@@ -165,8 +166,8 @@ public class Hud : MonoBehaviour
                 : Color.Lerp(Palette.Accent, Palette.Props, gauge.Value);
         }
         timeText.text = minutes + ":" + seconds.ToString("00");
-        scoreText.text = "SCORE " + m.Score;
-        comboText.text = m.Combo >= 2 ? "COMBO x" + m.Combo : "";
+        scoreText.text = "점수 " + m.Score;
+        comboText.text = m.Combo >= 2 ? "콤보 x" + m.Combo : "";
         messageText.text = ""; // the results screen takes over at day end
     }
 }

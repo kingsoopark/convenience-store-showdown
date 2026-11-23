@@ -93,7 +93,7 @@ public class IdleTasks : MonoBehaviour
                 item.Placed += OnStockPlaced;
                 spawned.Add(item.gameObject);
             }
-            Hint = "STOCK THE SHELF  -  SPACE TO TURN";
+            Hint = "선반을 채우세요  -  스페이스로 뒤돌아보기";
         }
         else
         {
@@ -117,7 +117,7 @@ public class IdleTasks : MonoBehaviour
                 }
             }
             foreach (var s in taskStains) s.Cleaned += OnStainCleaned;
-            Hint = "WIPE THE SPILLS  -  HOLD CLICK AND SCRUB";
+            Hint = "얼룩을 닦으세요  -  누른 채 문지르기";
         }
         Debug.Log("[Tasks] Begin " + kind);
     }

@@ -105,7 +105,7 @@ public class ExplosionController : MonoBehaviour
 
         // ---- 1. Pick a weapon (slow-mo, 1 real second) ----
         CurrentPhase = Phase.Select;
-        CenterText = "PICK A WEAPON!\n1 POS   2 MOP   3 UMBRELLA";
+        CenterText = "무기를 고르세요!\n1 포스기   2 대걸레   3 우산";
         Sfx.Play(Sfx.Id.Select);
         Time.timeScale = 0.25f;
 
@@ -151,7 +151,7 @@ public class ExplosionController : MonoBehaviour
         while (bt < BarrageSeconds && hits < target && !store.DayOver)
         {
             bt += Time.deltaTime;
-            CenterText = "MASH SPACE!\n" + hits + " / " + target;
+            CenterText = "스페이스를 연타!\n" + hits + " / " + target;
             if (SpacePressed())
             {
                 hits++;
@@ -176,7 +176,7 @@ public class ExplosionController : MonoBehaviour
                 if (!SimulateInput && ClickPressed()) early = true;
                 yield return null;
             }
-            CenterText = "CLICK NOW!";
+            CenterText = "지금 클릭!";
             float ww = 0f;
             while (ww < FinisherWindow && !early)
             {
@@ -211,7 +211,7 @@ public class ExplosionController : MonoBehaviour
         }
         BurstPiece.Spawn(hitPoint, Palette.Accent, 24, 7f);
         if (matchup) ApplyMatchupEffect(c.Kind, hitPoint);
-        CenterText = (matchup ? MatchupText(c.Kind) + "\n" : "") + "BOOM!  +" + points;
+        CenterText = (matchup ? MatchupText(c.Kind) + "\n" : "") + "쾅!  +" + points;
         store.FinishExplosion(c, points);
         yield return LaunchCustomer(c);
 
@@ -233,9 +233,9 @@ public class ExplosionController : MonoBehaviour
     {
         switch (kind)
         {
-            case CustomerKind.Messy: return "CLEAN SWEEP!";
-            case CustomerKind.Thrower: return "MONEY SHOWER!";
-            default: return "RECEIPT SLAM!";
+            case CustomerKind.Messy: return "싹쓸이!";
+            case CustomerKind.Thrower: return "돈벼락!";
+            default: return "영수증 슬램!";
         }
     }
 
@@ -287,10 +287,10 @@ public class ExplosionController : MonoBehaviour
         }
     }
 
-    static readonly string[] PosWords = { "KA-CHING!", "CLACK!", "BEEP!" };
-    static readonly string[] MopWords = { "WHAP!", "SPLAT!", "SWISH!" };
-    static readonly string[] UmbrellaWords = { "THWIP!", "BOP!", "POKE!" };
-    static readonly string[] FistWords = { "POW!", "BAM!", "BONK!" };
+    static readonly string[] PosWords = { "철커덩!", "딸깍!", "삐빅!" };
+    static readonly string[] MopWords = { "철썩!", "찰싹!", "쓱싹!" };
+    static readonly string[] UmbrellaWords = { "휙!", "퍽!", "콕!" };
+    static readonly string[] FistWords = { "퍽!", "빡!", "꽝!" };
 
     IEnumerator HitStop(float seconds)
     {
