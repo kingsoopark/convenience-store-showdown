@@ -148,6 +148,7 @@ public class FightHud : MonoBehaviour
     public void ShowBars(string bossName)
     {
         bars.SetActive(true);
+        SetStyle(-1, "", 0);
         bossNameText.text = bossName;
         SetBossHp(1f);
         SetCombo(0);
@@ -173,6 +174,25 @@ public class FightHud : MonoBehaviour
     {
         comboText.text = hits >= 2 ? "<size=170%>" + hits + "</size> HITS!" : "";
         if (hits >= 2) comboPop = 1f;
+    }
+
+    TextMeshProUGUI styleText;
+
+    /// <summary>The style rank of the current chain (rank &lt; 0 hides it).</summary>
+    public void SetStyle(int rank, string letter, int score)
+    {
+        if (styleText == null)
+        {
+            styleText = Hud.MakeText("Style", bars.transform, new Vector2(1f, 0.5f), new Vector2(-70f, -20f), TextAlignmentOptions.Right, 56f);
+            styleText.outlineColor = (Color32)Palette.Shadow;
+            styleText.outlineWidth = 0.35f;
+            styleText.rectTransform.sizeDelta = new Vector2(700f, 180f);
+        }
+        if (rank < 0) { styleText.text = ""; return; }
+        Color c = rank >= 4 ? Palette.Props : (rank >= 3 ? Palette.Accent : (rank >= 2 ? Palette.ShirtB : Palette.Wall));
+        styleText.color = c;
+        styleText.text = "스타일 <size=200%>" + letter + "</size>";
+        styleText.rectTransform.localScale = Vector3.one * (1f + 0.1f * rank);
     }
 
     List<FightKey> shown = new List<FightKey>();
@@ -277,7 +297,7 @@ public class FightHud : MonoBehaviour
         moveRoot.sizeDelta = new Vector2(520f, names.Length * 66f);
 
         var title = Hud.MakeText("Title", moveRoot, new Vector2(0f, 1f), new Vector2(0f, 0f), TextAlignmentOptions.TopLeft, 30f);
-        title.text = "콤보표   Tab 닫기 · Enter 내 콤보";
+        title.text = "콤보표   Tab 닫기";
         title.textWrappingMode = TextWrappingModes.NoWrap;
         title.fontSize = 26f;
         title.color = Palette.Wall;
@@ -323,7 +343,6 @@ public class FightHud : MonoBehaviour
         moveTiles.Clear();
         moveNames.Clear();
         flashRow = -1;
-        ShowEditor(false);
     }
 
     // ---- open / close the combo window ----
@@ -344,7 +363,7 @@ public class FightHud : MonoBehaviour
         if (moveHint == null && bars != null)
         {
             moveHint = Hud.MakeText("MoveHint", bars.transform, new Vector2(0f, 1f), new Vector2(60f, -270f), TextAlignmentOptions.TopLeft, 30f);
-            moveHint.text = "Tab: 콤보표 열기   Enter: 내 콤보 만들기";
+            moveHint.text = "Tab: 콤보표 열기";
             moveHint.color = Palette.Wall;
             moveHint.outlineColor = (Color32)Palette.Shadow;
             moveHint.outlineWidth = 0.3f;
@@ -353,75 +372,7 @@ public class FightHud : MonoBehaviour
         if (moveHint != null) moveHint.gameObject.SetActive(!visible);
     }
 
-    // ---- combo editor (paused while open) ----
-    RectTransform editorRoot;
-    RectTransform editorTiles;
-    TextMeshProUGUI editorMessage;
 
-    public void ShowEditor(bool on)
-    {
-        if (!on)
-        {
-            if (editorRoot != null) Destroy(editorRoot.gameObject);
-            editorRoot = null;
-            editorTiles = null;
-            editorMessage = null;
-            if (moveRoot != null) SetMoveListVisible(moveVisible);   // bring the combo window back
-            return;
-        }
-        if (editorRoot != null) return;
-        if (moveRoot != null) moveRoot.gameObject.SetActive(false);   // the editor sits on top of it
-        if (moveHint != null) moveHint.gameObject.SetActive(false);
-        var panel = NewImage("ComboEditor", bars.transform, new Color(Palette.Shadow.r, Palette.Shadow.g, Palette.Shadow.b, 0.92f));
-        editorRoot = panel.rectTransform;
-        editorRoot.anchorMin = editorRoot.anchorMax = editorRoot.pivot = new Vector2(0.5f, 0.5f);
-        editorRoot.anchoredPosition = new Vector2(0f, 20f);
-        editorRoot.sizeDelta = new Vector2(1300f, 520f);
-
-        var title = Hud.MakeText("Title", editorRoot, new Vector2(0.5f, 1f), new Vector2(0f, -30f), TextAlignmentOptions.Top, 64f);
-        title.text = "내 콤보 만들기";
-        title.color = Palette.Accent;
-        title.outlineWidth = 0f;
-        title.rectTransform.sizeDelta = new Vector2(1200f, 90f);
-
-        var tilesGo = new GameObject("Tiles", typeof(RectTransform));
-        tilesGo.transform.SetParent(editorRoot, false);
-        editorTiles = tilesGo.GetComponent<RectTransform>();
-        editorTiles.anchorMin = editorTiles.anchorMax = editorTiles.pivot = new Vector2(0.5f, 0.5f);
-        editorTiles.anchoredPosition = new Vector2(0f, 20f);
-        editorTiles.sizeDelta = Vector2.zero;
-
-        editorMessage = Hud.MakeText("Message", editorRoot, new Vector2(0.5f, 0f), new Vector2(0f, 150f), TextAlignmentOptions.Center, 38f);
-        editorMessage.color = Palette.Wall;
-        editorMessage.outlineWidth = 0f;
-        editorMessage.rectTransform.sizeDelta = new Vector2(1200f, 60f);
-
-        var help = Hud.MakeText("Help", editorRoot, new Vector2(0.5f, 0f), new Vector2(0f, 40f), TextAlignmentOptions.Center, 30f);
-        help.text = "키를 순서대로 누르세요 (2~5개)  ·  Enter 저장  ·  Backspace 지우기\nDelete 마지막 내 콤보 삭제  ·  Esc 닫기";
-        help.color = Palette.Wall;
-        help.outlineWidth = 0f;
-        help.rectTransform.sizeDelta = new Vector2(1250f, 100f);
-    }
-
-    public void SetEditor(List<FightKey> keys, string message)
-    {
-        if (editorTiles == null) return;
-        for (int i = editorTiles.childCount - 1; i >= 0; i--) Destroy(editorTiles.GetChild(i).gameObject);
-        int n = keys.Count;
-        for (int i = 0; i < n; i++)
-        {
-            var tile = new GameObject("Tile", typeof(RectTransform));
-            tile.transform.SetParent(editorTiles, false);
-            var rt = tile.GetComponent<RectTransform>();
-            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.anchoredPosition = new Vector2((i - (n - 1) / 2f) * 150f, 0f);
-            rt.sizeDelta = new Vector2(130f, 130f);
-            BuildKeyFace(rt, keys[i]).color = Palette.Accent;
-        }
-        editorMessage.text = message;
-    }
-
-    public bool EditorOpen { get { return editorRoot != null; } }
 
     /// <summary>Highlights, per combo, how many of its keys the player has already pressed.</summary>
     public void SetMoveProgress(int[] progress)

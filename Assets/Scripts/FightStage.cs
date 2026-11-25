@@ -29,7 +29,7 @@ public class FightStage : MonoBehaviour
 
     const float StageX = 300f;               // far from the store so nothing overlaps
     const float TimeLimit = 28f;
-    const int BossMaxHp = 170;   // juggles and slams add damage, so the boss needs more health than before
+    const int BossMaxHp = 230;   // juggles, slams and a high style rank all add damage, so the boss needs plenty of health
     const float ComboDecay = 2.2f;
     const float BossBaseX = 0.65f;
     const float ClerkGap = 1.25f;
@@ -67,7 +67,6 @@ public class FightStage : MonoBehaviour
     {
         Instance = this;
         hud = gameObject.AddComponent<FightHud>();
-        LoadCustomCombos();
 
         // Test hook for verifying a built player: "ConvenienceStoreShowdown.exe -autofight" plays the keys itself.
         foreach (var arg in System.Environment.GetCommandLineArgs())
@@ -220,7 +219,45 @@ public class FightStage : MonoBehaviour
         public string Name;
         public FightKey[] Keys;
         public int Bonus;   // extra damage
-        public bool Custom; // made by the player
+    }
+
+    // ------------------------------------------------------------------ free chaining and style rank
+    // Your own combos come from how you chain: keep hitting without a gap, mix punches, kicks, launches, air hits,
+    // slams and the weapon. The longer the chain and the more varied it is, the higher the style rank, and a
+    // higher rank means more damage and more points per hit.
+    static readonly string[] RankLetters = { "D", "C", "B", "A", "S", "SS" };
+    static readonly int[] RankAt = { 0, 8, 18, 30, 44, 60 };
+    readonly HashSet<int> chainMoves = new HashSet<int>();
+    int styleRank;
+
+    int StyleScore()
+    {
+        return combo + 3 * chainMoves.Count + (airborne ? 2 * airHits : 0);
+    }
+
+    void UpdateStyle()
+    {
+        int score = StyleScore();
+        int rank = 0;
+        for (int i = 0; i < RankAt.Length; i++) if (score >= RankAt[i]) rank = i;
+        if (rank > styleRank)
+        {
+            Sfx.Play(Sfx.Id.Star, 0.9f, 1f + 0.08f * rank);
+            FloatingWord.Spawn("스타일 " + RankLetters[rank] + "!", BossHitPoint() + new Vector3(0f, 1.3f, -0.5f), Palette.Props, 0.9f, 3f);
+            var expl = ExplosionController.Instance;
+            if (expl != null) expl.FlashNow(0.2f);
+        }
+        styleRank = rank;
+        hud.SetStyle(combo >= 3 ? rank : -1, RankLetters[rank], score);
+    }
+
+    void BreakChain()
+    {
+        combo = 0;
+        chainMoves.Clear();
+        styleRank = 0;
+        hud.SetCombo(0);
+        hud.SetStyle(-1, "", 0);
     }
 
     struct KeyStamp
@@ -240,138 +277,6 @@ public class FightStage : MonoBehaviour
         new ComboDef { Name = "띄워 꽂기",   Keys = new[] { FightKey.Up, FightKey.Punch, FightKey.Down },     Bonus = 14 },
         new ComboDef { Name = "필살 무기",   Keys = new[] { FightKey.Punch, FightKey.Kick, FightKey.Weapon }, Bonus = 16 },
     };
-    const int BuiltInCombos = 6;
-    const int MaxCustomCombos = 4;
-    const string PrefsKey = "custom_combos";
-
-    // ---- the player's own combos, saved between runs ----
-    static void LoadCustomCombos()
-    {
-        while (Combos.Count > BuiltInCombos) Combos.RemoveAt(Combos.Count - 1);
-        try
-        {
-            string raw = PlayerPrefs.GetString(PrefsKey, "");
-            if (string.IsNullOrEmpty(raw)) return;
-            foreach (var entry in raw.Split(';'))
-            {
-                var parts = entry.Split('|');
-                if (parts.Length != 2) continue;
-                var keys = new List<FightKey>();
-                foreach (var k in parts[1].Split(','))
-                {
-                    int v;
-                    if (int.TryParse(k, out v) && v >= 0 && v <= 6) keys.Add((FightKey)v);
-                }
-                if (keys.Count >= 2 && keys.Count <= 5 && Combos.Count < BuiltInCombos + MaxCustomCombos)
-                    Combos.Add(new ComboDef { Name = parts[0], Keys = keys.ToArray(), Bonus = CustomBonus(keys.Count), Custom = true });
-            }
-        }
-        catch (System.Exception) { /* a broken save just means no custom combos */ }
-    }
-
-    static void SaveCustomCombos()
-    {
-        try
-        {
-            var entries = new List<string>();
-            for (int i = BuiltInCombos; i < Combos.Count; i++)
-            {
-                var ints = new List<string>();
-                foreach (var k in Combos[i].Keys) ints.Add(((int)k).ToString());
-                entries.Add(Combos[i].Name + "|" + string.Join(",", ints.ToArray()));
-            }
-            PlayerPrefs.SetString(PrefsKey, string.Join(";", entries.ToArray()));
-            PlayerPrefs.Save();
-        }
-        catch (System.Exception) { }
-    }
-
-    static int CustomBonus(int keyCount) { return Mathf.Min(24, 3 + 3 * keyCount); }   // longer = stronger
-
-    /// <summary>Returns an error message, or null if the key list can become a new combo.</summary>
-    static string ValidateCombo(List<FightKey> keys)
-    {
-        if (keys.Count < 2) return "키를 2개 이상 눌러 주세요";
-        if (Combos.Count >= BuiltInCombos + MaxCustomCombos) return "내 콤보는 " + MaxCustomCombos + "개까지! Delete로 지워 주세요";
-        foreach (var c in Combos)
-        {
-            int n = Mathf.Min(c.Keys.Length, keys.Count);
-            bool prefix = true;
-            for (int i = 0; i < n; i++) if (c.Keys[i] != keys[i]) { prefix = false; break; }
-            if (prefix) return "'" + c.Name + "'와 겹쳐요 (앞부분이 같아요)";
-        }
-        return null;
-    }
-
-    /// <summary>Adds (and saves) a player-made combo. Returns an error message, or null on success.</summary>
-    public static string TryAddCustomCombo(List<FightKey> keys)
-    {
-        string err = ValidateCombo(keys);
-        if (err != null) return err;
-        int number = Combos.Count - BuiltInCombos + 1;
-        Combos.Add(new ComboDef { Name = "내 콤보 " + number, Keys = keys.ToArray(), Bonus = CustomBonus(keys.Count), Custom = true });
-        SaveCustomCombos();
-        return null;
-    }
-
-    /// <summary>Test hook: forget all custom combos (memory and saved).</summary>
-    public static void ClearCustomCombos()
-    {
-        while (Combos.Count > BuiltInCombos) Combos.RemoveAt(Combos.Count - 1);
-        SaveCustomCombos();
-    }
-
-    IEnumerator EditCombo()
-    {
-        float savedScale = Time.timeScale;
-        Time.timeScale = 0f;                       // the fight waits while you design
-        hud.ShowEditor(true);
-        var keys = new List<FightKey>();
-        string msg = "";
-        hud.SetEditor(keys, msg);
-        yield return null;                         // swallow the Enter that opened the editor
-
-        while (true)
-        {
-            var kb = UnityEngine.InputSystem.Keyboard.current;
-            bool changed = false;
-            if (kb != null)
-            {
-                if (kb.escapeKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame) break;
-                if (kb.backspaceKey.wasPressedThisFrame && keys.Count > 0) { keys.RemoveAt(keys.Count - 1); msg = ""; changed = true; }
-                else if (kb.deleteKey.wasPressedThisFrame)
-                {
-                    if (Combos.Count > BuiltInCombos)
-                    {
-                        string gone = Combos[Combos.Count - 1].Name;
-                        Combos.RemoveAt(Combos.Count - 1);
-                        SaveCustomCombos();
-                        msg = "'" + gone + "' 삭제했어요";
-                    }
-                    else msg = "지울 내 콤보가 없어요";
-                    changed = true;
-                }
-                else if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame)
-                {
-                    string err = TryAddCustomCombo(keys);
-                    if (err != null) { msg = err; changed = true; }
-                    else break;
-                }
-            }
-            FightKey k;
-            if (!changed && keys.Count < 5 && FightInput.TryGet(out k)) { keys.Add(k); msg = ""; changed = true; }
-            else if (!changed && keys.Count >= 5 && FightInput.TryGet(out k)) { msg = "최대 5개예요. Enter로 저장하세요"; changed = true; }
-            if (changed) hud.SetEditor(keys, msg);
-            yield return null;
-        }
-
-        hud.ShowEditor(false);
-        Time.timeScale = savedScale <= 0f ? 1f : savedScale;
-        inputLog.Clear();
-        hud.ShowMoveList(ComboNames(), ComboKeys());
-        hud.SetMoveProgress(MatchProgress());
-    }
-
     readonly List<KeyStamp> inputLog = new List<KeyStamp>();
     readonly Queue<FightKey> simQueue = new Queue<FightKey>();
 
@@ -457,6 +362,8 @@ public class FightStage : MonoBehaviour
         // Reset state
         bossHp = BossMaxHp;
         combo = hits = bestCombo = points = weaponUse = 0;
+        chainMoves.Clear();
+        styleRank = 0;
         lastAttack = -99f;
         weaponBusy = false;
         rightHandNext = true;
@@ -495,22 +402,12 @@ public class FightStage : MonoBehaviour
 
             if (combo > 0 && Time.time - lastAttack > ComboDecay)
             {
-                combo = 0;
-                hud.SetCombo(0);
+                BreakChain();
             }
 
-            // Tab opens/closes the combo window, Enter opens the combo editor (the fight pauses while it is open)
+            // Tab opens/closes the combo list
             var kb0 = UnityEngine.InputSystem.Keyboard.current;
-            if (!SimulateInput && kb0 != null)
-            {
-                if (kb0.tabKey.wasPressedThisFrame) hud.ToggleMoveList();
-                if (kb0.enterKey.wasPressedThisFrame || kb0.numpadEnterKey.wasPressedThisFrame)
-                {
-                    yield return EditCombo();
-                    yield return null;   // the key that closed the editor must not also act in the fight
-                    continue;
-                }
-            }
+            if (!SimulateInput && kb0 != null && kb0.tabKey.wasPressedThisFrame) hud.ToggleMoveList();
 
             // free attacking: every key does its move straight away; named combos are bonuses on top
             FightKey key = FightKey.Punch;
@@ -670,6 +567,7 @@ public class FightStage : MonoBehaviour
         if (combo > bestCombo) bestCombo = combo;
         lastAttack = Time.time;
         hud.SetCombo(combo);
+        UpdateStyle();
         if (boss != null) boss.Flinch();
         Shake(0.1f, 0.15f);
         BurstPiece.Spawn(bossRoot.position + new Vector3(-0.2f, 0.4f, 0f), Palette.Accent, 14, 5f, 2.2f);
@@ -784,6 +682,7 @@ public class FightStage : MonoBehaviour
         if (combo > bestCombo) bestCombo = combo;
         lastAttack = Time.time;
         hud.SetCombo(combo);
+        UpdateStyle();
 
         Vector3 p = bossRoot.position + new Vector3(0f, 0.15f, 0f);
         BurstPiece.Spawn(p, Palette.Wall, 26, 8f, 2.4f);
@@ -819,6 +718,7 @@ public class FightStage : MonoBehaviour
 
     void Perform(FightKey key)
     {
+        chainMoves.Add((int)key);   // variety counts toward the style rank
         switch (key)
         {
             case FightKey.Punch:
@@ -894,14 +794,17 @@ public class FightStage : MonoBehaviour
 
     void HitBoss(int dmg, WeaponKind weapon, float power, string[] words, Color spark)
     {
+        // a long, varied chain hits harder
+        dmg = Mathf.Max(1, Mathf.RoundToInt(dmg * (1f + 0.12f * styleRank + 0.01f * Mathf.Min(combo, 30))));
         bossHp -= dmg;
         hud.SetBossHp(Mathf.Max(0, bossHp) / (float)BossMaxHp);
         combo++;
         hits++;
         if (combo > bestCombo) bestCombo = combo;
         lastAttack = Time.time;
-        points += 10 + combo / 3;
+        points += Mathf.RoundToInt((10 + combo / 3) * (1f + 0.25f * styleRank));
         hud.SetCombo(combo);
+        UpdateStyle();
         var sm = StoreManager.Instance;
         if (sm != null) sm.ReportCombo(combo);
 
