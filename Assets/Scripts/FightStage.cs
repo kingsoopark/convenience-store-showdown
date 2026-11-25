@@ -442,7 +442,6 @@ public class FightStage : MonoBehaviour
     float camY = 2.1f;
     float lunge;      // the clerk steps into each strike so fists and feet actually connect
     bool flailing, clerkTucked;
-    const bool clerkKicking = false;
     bool airborne, slamming;
     float bossY, bossVy, bossRoll, airTime;
     int airHits;
@@ -486,7 +485,7 @@ public class FightStage : MonoBehaviour
         bossVy = -26f;
         bossKnock = 0.1f;
         lunge = 0.3f;
-        clerk.Kick();
+        clerk.Kick(true);
         Sfx.Play(Sfx.Id.Dash, 1f, 0.6f);
     }
 
@@ -556,17 +555,17 @@ public class FightStage : MonoBehaviour
             }
         }
         var cp = clerkRoot.localPosition;
-        float wantY = airborne ? bossY * 0.55f : 0f;
+        float wantY = airborne ? bossY * 0.8f : 0f;   // meet the boss at his level so air kicks connect
         cp.y = Mathf.Lerp(cp.y, wantY, 12f * dt);
         clerkRoot.localPosition = cp;
 
         // the clerk leaps after a launched boss: knees tucked while floating, then dives with the slam
-        if (airborne && !slamming) bossKnock = Mathf.Max(bossKnock, 0.7f);
+        if (airborne && !slamming) bossKnock = Mathf.Clamp(bossKnock, 0.3f, 0.35f);   // stays close enough that air kicks and punches connect
         if (airborne && !slamming && cp.y > 0.3f)
         {
             clerkTucked = true;
             clerk.FootL = Vector3.Lerp(clerk.FootL, new Vector3(-0.15f, 0.5f, 0.2f), 14f * dt);
-            if (!clerkKicking) clerk.FootR = Vector3.Lerp(clerk.FootR, new Vector3(0.15f, 0.38f, 0.45f), 14f * dt);
+            if (!clerk.Kicking) clerk.FootR = Vector3.Lerp(clerk.FootR, new Vector3(0.15f, 0.38f, 0.45f), 14f * dt);
         }
         else if (clerkTucked && !airborne)
         {
@@ -615,6 +614,8 @@ public class FightStage : MonoBehaviour
     // ------------------------------------------------------------------ moves and hits
     Vector3 BossHitPoint()
     {
+        // follows the boss's body (so effects land on the chest even while he's tilted in the air)
+        if (bossBody != null) return bossBody.TransformPoint(new Vector3(0f, 1.3f, 0.3f));
         return bossRoot.position + new Vector3(-0.3f, 1.5f, 0f);
     }
 
@@ -629,8 +630,8 @@ public class FightStage : MonoBehaviour
                 StartCoroutine(DelayedHit(0.095f, Sfx.Id.Punch, 2, 1f, FistWords, Palette.Accent));
                 break;
             case FightKey.Kick:
-                lunge = 0.5f;
-                clerk.Kick();
+                lunge = airborne ? 0.45f : 0.5f;
+                clerk.Kick(airborne);
                 StartCoroutine(DelayedHit(0.13f, Sfx.Id.Kick, 3, 1.4f, KickWords, Palette.Props));
                 break;
             case FightKey.Weapon:

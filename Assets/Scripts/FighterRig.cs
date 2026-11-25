@@ -180,20 +180,25 @@ public class FighterRig : MonoBehaviour
     }
 
     /// <summary>A high kick with the right leg.</summary>
-    public void Kick()
+    public bool Kicking;
+
+    /// <param name="air">A flying kick: body tilts back, the trailing leg stays tucked, the kick goes out lower and further.</param>
+    public void Kick(bool air = false)
     {
-        Run(ref coFootR, KickRoutine());
-        Run(ref coBody, LeanRoutine(-14f, 0.22f));
+        Run(ref coFootR, KickRoutine(air));
+        Run(ref coBody, LeanRoutine(air ? -28f : -14f, 0.26f));
     }
 
-    IEnumerator KickRoutine()
+    IEnumerator KickRoutine(bool air)
     {
-        Vector3 chamber = new Vector3(0.14f, 1.0f, 0.3f);           // knee up
-        Vector3 peak = new Vector3(0.1f, 1.05f, 1.3f);
+        Kicking = true;
+        Vector3 chamber = new Vector3(0.14f, air ? 0.75f : 1.0f, 0.3f);           // knee up
+        Vector3 peak = air ? new Vector3(0.1f, 0.85f, 1.4f) : new Vector3(0.1f, 1.05f, 1.3f);
         yield return Tween(v => FootR = v, FootR, chamber, 0.08f);
         yield return TweenSnap(v => FootR = v, chamber, peak, 0.05f);
         yield return new WaitForSeconds(0.06f);
-        yield return Tween(v => FootR = v, peak, RestFootR, 0.16f);
+        Kicking = false;
+        yield return Tween(v => FootR = v, peak, air ? new Vector3(0.15f, 0.38f, 0.45f) : RestFootR, 0.16f);
     }
 
     /// <summary>Right hand raised high (for a wind-up) then driven forward-down (for a smash).</summary>
