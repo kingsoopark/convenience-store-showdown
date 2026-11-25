@@ -414,8 +414,9 @@ public class FightStage : MonoBehaviour
             bossRoot.localPosition = bp;
         }
         var cp = clerkRoot.localPosition;
-        float wantX = bossRoot.localPosition.x - ClerkGap + dashOffset;
-        cp.x = Mathf.Lerp(cp.x, wantX, 8f * dt);
+        lunge = Mathf.MoveTowards(lunge, 0f, 3.5f * dt);
+        float wantX = bossRoot.localPosition.x - ClerkGap + dashOffset + lunge;
+        cp.x = Mathf.Lerp(cp.x, wantX, 16f * dt);
         clerkRoot.localPosition = cp;
 
         if (!launching) UpdateJuggle(dt);
@@ -439,6 +440,8 @@ public class FightStage : MonoBehaviour
 
     // ---- juggle state: the boss can be popped into the air and slammed back down ----
     float camY = 2.1f;
+    float lunge;      // the clerk steps into each strike so fists and feet actually connect
+    bool flailing;
     bool airborne, slamming;
     float bossY, bossVy, bossRoll, airTime;
     int airHits;
@@ -448,6 +451,7 @@ public class FightStage : MonoBehaviour
     {
         clerk.Move(FightKey.Up);
         clerk.Jab(true);
+        lunge = 0.45f;
         Sfx.Play(Sfx.Id.Kick, 1f, 0.8f);
         if (airborne)
         {
@@ -520,9 +524,33 @@ public class FightStage : MonoBehaviour
         if (bossRoot != null && !launching)
         {
             var bp = bossRoot.localPosition;
-            bp.y = bossY;
+            // spin around the body's middle while floating, around the feet once it is on the floor
+            var rot = Quaternion.Euler(0f, 0f, bossRoll) * Quaternion.Euler(0f, -90f, 0f);
+            Vector3 centre = new Vector3(0f, 0.9f, 0f);
+            float pivot = Mathf.Clamp01(bossY / 0.9f);
+            bp.y = bossY + pivot * (centre.y - (Quaternion.Euler(0f, 0f, bossRoll) * centre).y);
             bossRoot.localPosition = bp;
-            bossRoot.rotation = Quaternion.Euler(0f, 0f, bossRoll) * Quaternion.Euler(0f, -90f, 0f);
+            bossRoot.rotation = rot;
+        }
+
+        // arms and legs flail while the boss is in the air
+        if (boss != null)
+        {
+            if (airborne)
+            {
+                flailing = true;
+                float s = Time.time * 16f;
+                boss.HandL = new Vector3(-0.62f, 1.55f + 0.3f * Mathf.Sin(s), 0.1f);
+                boss.HandR = new Vector3(0.62f, 1.2f + 0.3f * Mathf.Sin(s + 2f), 0.1f);
+                boss.FootL = new Vector3(-0.28f, 0.1f + 0.22f * Mathf.Sin(s + 1f), 0.1f);
+                boss.FootR = new Vector3(0.28f, 0.35f + 0.22f * Mathf.Sin(s + 3f), 0.05f);
+            }
+            else if (flailing)
+            {
+                flailing = false;
+                boss.HandL = FighterRig.RestHandL; boss.HandR = FighterRig.RestHandR;
+                boss.FootL = FighterRig.RestFootL; boss.FootR = FighterRig.RestFootR;
+            }
         }
         var cp = clerkRoot.localPosition;
         float wantY = airborne && !slamming ? bossY * 0.55f : 0f;
@@ -577,12 +605,14 @@ public class FightStage : MonoBehaviour
         switch (key)
         {
             case FightKey.Punch:
+                lunge = 0.4f;
                 clerk.Jab(rightHandNext);
                 rightHandNext = !rightHandNext;
                 Sfx.Play(Sfx.Id.Punch, 1f, 0.95f + 0.01f * Mathf.Min(combo, 30));
                 HitBoss(2, WeaponKind.None, 1f, FistWords, Palette.Accent);
                 break;
             case FightKey.Kick:
+                lunge = 0.5f;
                 clerk.Kick();
                 Sfx.Play(Sfx.Id.Kick, 1f, 0.95f + 0.01f * Mathf.Min(combo, 30));
                 HitBoss(3, WeaponKind.None, 1.4f, KickWords, Palette.Props);
@@ -630,6 +660,7 @@ public class FightStage : MonoBehaviour
         yield return StartCoroutine(clerk.Smash(0.09f, 0.06f, () =>
         {
             bool wasAir = airborne;
+            lunge = 0.55f;
             HitBoss(8, kind, 2.6f, WordsFor(kind), SparkFor(kind));
             if (wasAir) Slam();
             Sfx.Play(SfxFor(kind), 1f, 1f);
