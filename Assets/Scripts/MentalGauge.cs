@@ -9,6 +9,14 @@ public class MentalGauge : MonoBehaviour
 
     public float Value { get; private set; }
     public bool Active { get; private set; }
+
+    /// <summary>The bar's caption (it shows the boss's remaining HP in the brawl).</summary>
+    public string Label = "인내심";
+
+    public void SetFill(float v)
+    {
+        Value = Mathf.Clamp01(v);
+    }
     public bool AtLimit { get { return Value >= 1f; } }
     public bool CanExplode { get { return Active && Value >= OpenThreshold; } }
 

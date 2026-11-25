@@ -11,7 +11,7 @@ public static class Sfx
     public enum Id
     {
         Scan, Pay, Provoke, Spill, Bill, Select, HitPos, HitMop, HitUmbrella,
-        Finisher, Boom, Star, Place, Turn, Wipe, Hum, HitRice, HitNoodle, Crash, HitMilk
+        Finisher, Boom, Star, Place, Turn, Wipe, Hum, HitRice, HitNoodle, Crash, HitMilk, Punch, Kick, Dash
     }
 
     const int SampleRate = 44100;
@@ -156,6 +156,29 @@ public static class Sfx
                     float thud = 0.7f * Sine(Mathf.Lerp(140f, 70f, Mathf.Clamp01(t / 0.15f)), t) * Env(t, 0.002f, 0.07f);
                     float squish = 0.18f * Noise() * Env(t, 0.004f, 0.05f);
                     return thud + squish;
+                });
+            case Id.Punch:
+                return Make("Punch", 0.16f, t =>
+                {
+                    // a tight fleshy thump with a crack on top
+                    float thump = 0.7f * Sine(Mathf.Lerp(190f, 80f, Mathf.Clamp01(t / 0.1f)), t) * Env(t, 0.001f, 0.05f);
+                    float crack = 0.35f * Noise() * Env(t, 0.001f, 0.012f);
+                    return thump + crack;
+                });
+            case Id.Kick:
+                return Make("Kick", 0.22f, t =>
+                {
+                    // a whoosh into a heavier thud
+                    float whoosh = 0.18f * Noise() * Mathf.Clamp01(t / 0.06f) * Env(t, 0.01f, 0.05f);
+                    float tt = t - 0.05f;
+                    float thud = tt > 0f ? 0.75f * Sine(Mathf.Lerp(150f, 55f, Mathf.Clamp01(tt / 0.12f)), tt) * Env(tt, 0.001f, 0.07f) : 0f;
+                    return whoosh + thud;
+                });
+            case Id.Dash:
+                return Make("Dash", 0.14f, t =>
+                {
+                    float sweep = Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / 0.14f));
+                    return 0.2f * Noise() * sweep;
                 });
             case Id.HitMilk:
                 return Make("HitMilk", 0.2f, t =>

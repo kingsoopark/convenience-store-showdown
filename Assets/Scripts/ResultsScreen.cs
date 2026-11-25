@@ -84,16 +84,14 @@ public class ResultsScreen : MonoBehaviour
         stats.lineSpacing = 4f;
         stats.outlineWidth = 0f;
         stats.text =
-            "응대한 손님<pos=74%>" + store.Served + "\n" +
-            "물리친 진상<pos=74%>" + (store.Explosions + store.PatientWins) + "\n" +
-            "최고 콤보<pos=74%>x" + store.BestCombo + "\n" +
+            "참교육한 진상<pos=74%>" + store.Explosions + "\n" +
+            "최고 콤보<pos=74%>" + store.BestCombo + "\n" +
             "총점<pos=74%>" + store.Score + "\n" +
-            "별 점수<pos=74%>" + store.StarScore + "\n" +
             "<color=#" + ColorUtility.ToHtmlStringRGB(Palette.Props) + ">코인<pos=74%>+" + store.CoinsEarned + "</color>\n" +
             "코인 합계<pos=74%>" + StoreManager.TotalCoins;
 
         var hint = Hud.MakeText("StarHint", root.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -300f), TextAlignmentOptions.Center, 28f);
-        hint.text = "별 점수 " + StoreManager.TwoStarScore + "점에서 별 2개, " + StoreManager.ThreeStarScore + "점에서 별 3개";
+        hint.text = "총점 " + StoreManager.TwoStarScore + "점에서 별 2개, " + StoreManager.ThreeStarScore + "점에서 별 3개";
         hint.rectTransform.sizeDelta = new Vector2(900f, 50f);
         hint.color = Palette.Counter;
         hint.outlineWidth = 0f;

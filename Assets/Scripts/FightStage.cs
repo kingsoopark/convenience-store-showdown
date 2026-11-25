@@ -1,0 +1,667 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering.Universal;
+
+public class FightResult
+{
+    public int Points;
+    public int Hits;
+    public int BestCombo;
+    public int Sequences;
+    public bool Cleared;
+    public float Seconds;
+}
+
+/// <summary>
+/// The clerk's imagination: a side-view fighting-game arena. Press the keys shown on screen in order; every
+/// correct key lands a hit, a finished sequence triggers a bigger finisher, and when the boss's HP hits zero
+/// the clerk's weak-spot store item delivers the K.O.
+/// </summary>
+public class FightStage : MonoBehaviour
+{
+    public static FightStage Instance { get; private set; }
+
+    /// <summary>Test hook: presses the right keys on a timer (with the odd mistake) the way a player would.</summary>
+    public bool SimulateInput;
+    public float SimKeyInterval = 0.3f;
+    public float SimMistakeChance = 0.08f;
+
+    const float StageX = 300f;               // far from the store so nothing overlaps
+    const float TimeLimit = 28f;
+    const int BossMaxHp = 110;
+    const float ComboDecay = 2.2f;
+    const float BossBaseX = 0.65f;
+    const float ClerkGap = 1.25f;
+
+    static readonly FightKey[] Arrows = { FightKey.Left, FightKey.Right, FightKey.Down, FightKey.Up };
+    static readonly WeaponKind[] AllWeapons =
+    {
+        WeaponKind.Pos, WeaponKind.Mop, WeaponKind.Umbrella, WeaponKind.RiceBall, WeaponKind.CupNoodle, WeaponKind.BananaMilk
+    };
+
+    GameObject stage;
+    Camera fightCam;
+    Camera storeCam;
+    Transform clerkRoot, bossRoot;
+    FighterRig clerk, boss;
+    Transform bossBody;
+    readonly Dictionary<WeaponKind, WeaponProp> weapons = new Dictionary<WeaponKind, WeaponProp>();
+    FightHud hud;
+
+    // fight state
+    bool active;
+    int bossHp;
+    int combo, hits, bestCombo, points;
+    float lastAttack;
+    float bossKnock;
+    float dashOffset;
+    float shakeLeft, shakeAmp, fovKick, camX;
+    bool weaponBusy;
+    bool rightHandNext = true;
+    List<WeaponKind> rotation = new List<WeaponKind>();
+    int weaponUse;
+    float nextSimKey;
+
+    void Awake()
+    {
+        Instance = this;
+        hud = gameObject.AddComponent<FightHud>();
+
+        // Test hook for verifying a built player: "ConvenienceStoreShowdown.exe -autofight" plays the keys itself.
+        foreach (var arg in System.Environment.GetCommandLineArgs())
+        {
+            if (arg == "-autofight") SimulateInput = true;
+        }
+    }
+
+    void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
+    }
+
+    // ------------------------------------------------------------------ building the arena
+    GameObject Box(string name, Color color, Vector3 pos, Vector3 scale)
+    {
+        return Prim.Make(PrimitiveType.Cube, stage.transform, name, color, pos, scale);
+    }
+
+    void EnsureBuilt()
+    {
+        if (stage != null) return;
+
+        stage = new GameObject("FightStage");
+        stage.transform.position = new Vector3(StageX, 0f, 0f);
+
+        Box("Floor", Palette.Counter, new Vector3(0f, -0.2f, 2.5f), new Vector3(40f, 0.4f, 16f));
+        Box("FloorLine", Palette.Accent, new Vector3(0f, 0.005f, -0.9f), new Vector3(40f, 0.01f, 0.06f));
+        Box("FloorLine2", Palette.Accent, new Vector3(0f, 0.005f, 0.9f), new Vector3(40f, 0.01f, 0.06f));
+        Box("BackWall", Palette.Sky, new Vector3(0f, 7f, 12f), new Vector3(70f, 18f, 0.5f));
+
+        // A neon night skyline
+        var rng = new System.Random(7);
+        for (int i = 0; i < 18; i++)
+        {
+            float h = 3f + (float)rng.NextDouble() * 7f;
+            float x = -23f + i * 2.7f;
+            Box("Building", Palette.Shadow, new Vector3(x, h * 0.5f, 11f), new Vector3(2.3f, h, 1f));
+            for (int w = 0; w < 6; w++)
+            {
+                if (rng.NextDouble() < 0.45) continue;
+                Box("Window", Palette.Accent, new Vector3(x - 0.7f + (w % 2) * 1.4f, 1.2f + (w / 2) * 1.6f, 10.45f), new Vector3(0.35f, 0.5f, 0.05f));
+            }
+        }
+        Prim.Make(PrimitiveType.Sphere, stage.transform, "Moon", Palette.Accent, new Vector3(6f, 9.5f, 10.3f), Vector3.one * 2.6f);
+        Box("NeonL", Palette.Props, new Vector3(-6.5f, 4f, 9f), new Vector3(0.25f, 8f, 0.25f));
+        Box("NeonR", Palette.ShirtC, new Vector3(6.5f, 4f, 9f), new Vector3(0.25f, 8f, 0.25f));
+
+        AddLight("KeyLight", new Vector3(0f, 6f, -3f), Color.white, 3.5f, 22f);
+        AddLight("RedLight", new Vector3(-5f, 3f, -1f), Palette.Props, 2.2f, 14f);
+        AddLight("BlueLight", new Vector3(5f, 3f, -1f), Palette.ShirtB, 2.2f, 14f);
+
+        // Camera
+        var camGo = new GameObject("FightCamera");
+        camGo.transform.SetParent(stage.transform, false);
+        fightCam = camGo.AddComponent<Camera>();
+        fightCam.fieldOfView = 32f;
+        fightCam.clearFlags = CameraClearFlags.SolidColor;
+        fightCam.backgroundColor = Palette.Sky;
+        fightCam.nearClipPlane = 0.3f;
+        fightCam.farClipPlane = 60f;
+        camGo.transform.localPosition = new Vector3(0f, 2.1f, -7.8f);
+        camGo.transform.localRotation = Quaternion.Euler(4f, 0f, 0f);
+        var data = camGo.AddComponent<UniversalAdditionalCameraData>();
+        data.renderPostProcessing = true;
+        fightCam.enabled = false;
+
+        // Fighters
+        clerkRoot = new GameObject("ClerkRoot").transform;
+        clerkRoot.SetParent(stage.transform, false);
+        clerkRoot.localRotation = Quaternion.Euler(0f, 90f, 0f);   // faces +X
+        clerk = FighterRig.Attach(CharacterBuilder.BuildClerk(clerkRoot));
+        AddShadowBlob(clerkRoot);
+
+        bossRoot = new GameObject("BossRoot").transform;
+        bossRoot.SetParent(stage.transform, false);
+        bossRoot.localRotation = Quaternion.Euler(0f, -90f, 0f);   // faces -X
+        AddShadowBlob(bossRoot);
+
+        // Weapons (the store items the clerk imagines swinging)
+        foreach (var kind in AllWeapons)
+        {
+            var w = WeaponProp.Create(stage.transform, kind, stage.transform.position);
+            var col = w.GetComponent<Collider>();
+            if (col != null) Destroy(col);
+            w.transform.localScale = Vector3.one * 1.7f;
+            w.gameObject.SetActive(false);
+            weapons[kind] = w;
+        }
+    }
+
+    void AddLight(string name, Vector3 localPos, Color color, float intensity, float range)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(stage.transform, false);
+        go.transform.localPosition = localPos;
+        var l = go.AddComponent<Light>();
+        l.type = LightType.Point;
+        l.color = color;
+        l.intensity = intensity;
+        l.range = range;
+        l.shadows = LightShadows.None;
+    }
+
+    static void AddShadowBlob(Transform parent)
+    {
+        var shadow = Prim.Make(PrimitiveType.Cylinder, parent, "Blob", new Color(0f, 0f, 0f), new Vector3(0f, 0.01f, 0f), new Vector3(1.1f, 0.005f, 0.6f));
+        shadow.transform.localPosition = new Vector3(0f, 0.012f, 0f);
+    }
+
+    void PrepareBoss(CustomerKind kind)
+    {
+        if (bossBody != null) Destroy(bossBody.gameObject);
+        bossRoot.gameObject.SetActive(true);
+        bossRoot.localRotation = Quaternion.Euler(0f, -90f, 0f);
+        bossBody = CharacterBuilder.Build(bossRoot, Palette.RandomShirt(), Palette.RandomSkin(), kind);
+        boss = FighterRig.Attach(bossBody);
+        boss.Pitch = 0f;
+
+        bossKnock = 0f;
+        dashOffset = 0f;
+        bossRoot.localPosition = new Vector3(BossBaseX, 0f, 0f);
+        clerkRoot.localPosition = new Vector3(BossBaseX - ClerkGap, 0f, 0f);
+        clerk.ResetPose();
+        camX = 0f;
+    }
+
+    // ------------------------------------------------------------------ names, sequences
+    static string BossName(CustomerKind kind)
+    {
+        switch (kind)
+        {
+            case CustomerKind.Messy: return "더럽게 먹는 빌런";
+            case CustomerKind.Thrower: return "돈 던지는 빌런";
+            case CustomerKind.Beggar: return "구걸 빌런";
+            case CustomerKind.Drunk: return "술 취한 진상";
+            case CustomerKind.NewBill: return "신권 빌런";
+            default: return "반말 갑질";
+        }
+    }
+
+    FightKey[] NextSequence(int index)
+    {
+        int len = index < 2 ? 2 : (index < 5 ? 3 : 4);
+        bool special = index % 3 == 2;   // every third combo ends with the store-item move
+        var seq = new FightKey[len];
+        for (int i = 0; i < len - 1; i++)
+        {
+            bool arrow = len >= 3 && i == 0 && Random.value < 0.5f;
+            seq[i] = arrow ? Arrows[Random.Range(0, Arrows.Length)] : (Random.value < 0.5f ? FightKey.Punch : FightKey.Kick);
+        }
+        seq[len - 1] = special ? FightKey.Weapon : (Random.value < 0.5f ? FightKey.Punch : FightKey.Kick);
+        return seq;
+    }
+
+    // ------------------------------------------------------------------ the fight
+    public IEnumerator Fight(CustomerKind kind, FightResult res)
+    {
+        EnsureBuilt();
+        var store = StoreManager.Instance;
+        PrepareBoss(kind);
+
+        // Reset state
+        bossHp = BossMaxHp;
+        combo = hits = bestCombo = points = weaponUse = 0;
+        lastAttack = -99f;
+        weaponBusy = false;
+        rightHandNext = true;
+        WeaponKind matched = ExplosionController.MatchFor(kind);
+        rotation.Clear();
+        foreach (var k in AllWeapons) if (k != matched) rotation.Add(k);
+        for (int i = rotation.Count - 1; i > 0; i--)
+        {
+            int j = Random.Range(0, i + 1);
+            var t = rotation[i]; rotation[i] = rotation[j]; rotation[j] = t;
+        }
+
+        // ---- into the imagination ----
+        yield return hud.FadeOverlay(1f, 0.3f);
+        hud.ShowImagine(true);
+        yield return new WaitForSecondsRealtime(0.6f);
+        hud.ShowImagine(false);
+        EnterCamera();
+        hud.ShowBars(BossName(kind));
+        yield return hud.FadeOverlay(0f, 0.25f);
+        hud.Banner("FIGHT!", Palette.Accent, 0.8f);
+        Sfx.Play(Sfx.Id.Finisher, 0.8f, 1.1f);
+        yield return new WaitForSecondsRealtime(0.8f);
+
+        // ---- the fight ----
+        int seqIndex = 0;
+        var seq = NextSequence(seqIndex);
+        int progress = 0;
+        hud.SetPrompt(seq, progress);
+        float fightTime = 0f;
+        active = true;
+
+        while (bossHp > 0 && fightTime < TimeLimit && !store.DayOver)
+        {
+            fightTime += Time.deltaTime;
+
+            if (combo > 0 && Time.time - lastAttack > ComboDecay)
+            {
+                combo = 0;
+                hud.SetCombo(0);
+            }
+
+            FightKey key = FightKey.Punch;
+            bool got = false;
+            if (SimulateInput)
+            {
+                if (Time.time >= nextSimKey)
+                {
+                    nextSimKey = Time.time + SimKeyInterval;
+                    key = Random.value < SimMistakeChance ? (FightKey)Random.Range(0, 7) : seq[progress];
+                    got = true;
+                }
+            }
+            else
+            {
+                got = FightInput.TryGet(out key);
+            }
+
+            if (got)
+            {
+                if (key == seq[progress])
+                {
+                    Perform(key);
+                    progress++;
+                    if (progress >= seq.Length)
+                    {
+                        Flourish(seq);
+                        res.Sequences++;
+                        seqIndex++;
+                        seq = NextSequence(seqIndex);
+                        progress = 0;
+                    }
+                    hud.SetPrompt(seq, progress);
+                }
+                else
+                {
+                    // wrong key: the combo fumbles
+                    hud.Fumble();
+                    Sfx.Play(Sfx.Id.Provoke, 0.6f, 0.7f);
+                    progress = 0;
+                    combo = 0;
+                    hud.SetCombo(0);
+                    hud.SetPrompt(seq, 0);
+                    hud.Fumble();
+                }
+            }
+            yield return null;
+        }
+
+        bool cleared = bossHp <= 0 && !store.DayOver;
+        hud.ClearPrompt();
+        active = false;
+
+        // ---- K.O. ----
+        int koBonus = 0;
+        if (cleared)
+        {
+            yield return KoSequence(kind, matched);
+            koBonus = 500 + 300 + Mathf.RoundToInt(Mathf.Max(0f, TimeLimit - fightTime) * 10f);
+        }
+        else if (!store.DayOver)
+        {
+            hud.Banner("TIME OVER", Palette.Wall, 1f);
+            yield return new WaitForSecondsRealtime(1f);
+        }
+
+        // ---- back to reality ----
+        var expl = ExplosionController.Instance;
+        if (expl != null) expl.FlashNow(1f);
+        ExitCamera();
+        hud.HideBars();
+        Time.timeScale = 1f;
+        if (boss != null) boss.ResetPose();
+        clerk.ResetPose();
+        if (bossBody != null) { Destroy(bossBody.gameObject); bossBody = null; }
+        foreach (var w in weapons.Values) w.gameObject.SetActive(false);
+
+        res.Points = points + koBonus;
+        res.Hits = hits;
+        res.BestCombo = bestCombo;
+        res.Cleared = cleared;
+        res.Seconds = fightTime;
+    }
+
+    void EnterCamera()
+    {
+        storeCam = Camera.main;
+        if (storeCam != null)
+        {
+            storeCam.enabled = false;
+            storeCam.tag = "Untagged";
+        }
+        fightCam.tag = "MainCamera";
+        fightCam.enabled = true;
+        if (Hud.Instance != null) Hud.Instance.SetFightMode(true);
+    }
+
+    void ExitCamera()
+    {
+        fightCam.enabled = false;
+        fightCam.tag = "Untagged";
+        if (Hud.Instance != null) Hud.Instance.SetFightMode(false);
+        if (storeCam != null)
+        {
+            storeCam.tag = "MainCamera";
+            storeCam.enabled = true;
+        }
+    }
+
+    void Update()
+    {
+        if (stage == null || fightCam == null || !fightCam.enabled) return;
+        float dt = Time.deltaTime;
+
+        bossKnock = Mathf.MoveTowards(bossKnock, 0f, 1.6f * dt);
+        dashOffset = Mathf.MoveTowards(dashOffset, 0f, 1.2f * dt);
+        if (bossRoot != null && bossRoot.gameObject.activeSelf && !launching)
+        {
+            var bp = bossRoot.localPosition;
+            bp.x = Mathf.Lerp(bp.x, BossBaseX + bossKnock, 14f * dt);
+            bossRoot.localPosition = bp;
+        }
+        var cp = clerkRoot.localPosition;
+        float wantX = bossRoot.localPosition.x - ClerkGap + dashOffset;
+        cp.x = Mathf.Lerp(cp.x, wantX, 8f * dt);
+        clerkRoot.localPosition = cp;
+
+        // camera follows the pair, with shake and an impact zoom
+        float mid = (clerkRoot.localPosition.x + bossRoot.localPosition.x) * 0.5f;
+        camX = Mathf.Lerp(camX, mid, 4f * dt);
+        Vector3 shake = Vector3.zero;
+        if (shakeLeft > 0f)
+        {
+            shakeLeft -= dt;
+            shake = new Vector3(Random.Range(-1f, 1f), Random.Range(-1f, 1f), 0f) * shakeAmp * Mathf.Clamp01(shakeLeft / 0.2f);
+        }
+        fightCam.transform.localPosition = new Vector3(camX + shake.x, 2.1f + shake.y, -7.8f);
+        fovKick = Mathf.MoveTowards(fovKick, 0f, 30f * Time.unscaledDeltaTime);
+        fightCam.fieldOfView = 32f - fovKick;
+    }
+
+    bool launching;
+
+    void Shake(float amplitude, float seconds)
+    {
+        shakeAmp = Mathf.Max(amplitude, shakeAmp * 0.5f);
+        shakeLeft = seconds;
+    }
+
+    // ------------------------------------------------------------------ moves and hits
+    Vector3 BossHitPoint()
+    {
+        return bossRoot.position + new Vector3(-0.3f, 1.5f, 0f);
+    }
+
+    void Perform(FightKey key)
+    {
+        switch (key)
+        {
+            case FightKey.Punch:
+                clerk.Jab(rightHandNext);
+                rightHandNext = !rightHandNext;
+                Sfx.Play(Sfx.Id.Punch, 1f, 0.95f + 0.01f * Mathf.Min(combo, 30));
+                HitBoss(2, WeaponKind.None, 1f, FistWords, Palette.Accent);
+                break;
+            case FightKey.Kick:
+                clerk.Kick();
+                Sfx.Play(Sfx.Id.Kick, 1f, 0.95f + 0.01f * Mathf.Min(combo, 30));
+                HitBoss(3, WeaponKind.None, 1.4f, KickWords, Palette.Props);
+                break;
+            case FightKey.Weapon:
+                DoWeapon();
+                break;
+            default:
+                clerk.Move(key);
+                if (key == FightKey.Right) dashOffset = Mathf.Min(dashOffset + 0.35f, 0.5f);
+                else if (key == FightKey.Left) dashOffset = Mathf.Max(dashOffset - 0.3f, -0.5f);
+                Sfx.Play(Sfx.Id.Dash, 0.8f, Random.Range(0.95f, 1.15f));
+                break;
+        }
+    }
+
+    void DoWeapon()
+    {
+        var kind = rotation[weaponUse % rotation.Count];
+        weaponUse++;
+        if (weaponBusy)
+        {
+            HitBoss(8, kind, 2.4f, WordsFor(kind), SparkFor(kind));
+            Sfx.Play(SfxFor(kind), 1f, 1f);
+            return;
+        }
+        StartCoroutine(WeaponSmash(kind));
+    }
+
+    IEnumerator WeaponSmash(WeaponKind kind)
+    {
+        weaponBusy = true;
+        var w = weapons[kind];
+        w.gameObject.SetActive(true);
+        clerk.HeldItem = w.transform;
+        clerk.HeldEuler = new Vector3(-30f, 0f, 0f);
+        FloatingWord.Spawn(ExplosionController.WeaponName(kind) + "!", clerkRoot.position + new Vector3(0f, 2.4f, -0.2f), Palette.Accent, 0.7f, 2.2f);
+        yield return StartCoroutine(clerk.Smash(0.09f, 0.06f, () =>
+        {
+            HitBoss(8, kind, 2.6f, WordsFor(kind), SparkFor(kind));
+            Sfx.Play(SfxFor(kind), 1f, 1f);
+            Shake(0.12f, 0.2f);
+            fovKick = Mathf.Max(fovKick, 3f);
+        }));
+        clerk.HeldItem = null;
+        w.gameObject.SetActive(false);
+        weaponBusy = false;
+    }
+
+    void HitBoss(int dmg, WeaponKind weapon, float power, string[] words, Color spark)
+    {
+        bossHp -= dmg;
+        hud.SetBossHp(Mathf.Max(0, bossHp) / (float)BossMaxHp);
+        combo++;
+        hits++;
+        if (combo > bestCombo) bestCombo = combo;
+        lastAttack = Time.time;
+        points += 10 + combo / 3;
+        hud.SetCombo(combo);
+        var sm = StoreManager.Instance;
+        if (sm != null) sm.ReportCombo(combo);
+
+        bossKnock = Mathf.Min(bossKnock + 0.1f * power, 1.2f);
+        if (boss != null) boss.Flinch();
+        if (bossBody != null) StartCoroutine(Squash(bossBody));
+
+        Vector3 hp = BossHitPoint();
+        BurstPiece.Spawn(hp, spark, 5 + Mathf.RoundToInt(power * 3f) + Mathf.Min(combo / 6, 6), 4.5f, 2.2f);
+        Shake(0.03f * power + 0.002f * combo, 0.12f);
+
+        if (hits % 2 == 0)
+        {
+            float side = hits % 4 == 0 ? 1f : -1f;
+            FloatingWord.Spawn(words[Random.Range(0, words.Length)], hp + new Vector3(side * 0.9f, Random.Range(-0.1f, 0.6f), -0.4f),
+                Palette.Wall, 0.45f, 2.3f);
+        }
+        if (combo > 0 && combo % 10 == 0)
+        {
+            Sfx.Play(Sfx.Id.Star, 0.8f, 1f + 0.05f * (combo / 10));
+            FloatingWord.Spawn(combo + " 콤보!", hp + new Vector3(0f, 0.8f, -0.5f), Palette.Accent, 0.9f, 3f);
+        }
+        if (hits % 6 == 0) StartCoroutine(HitStop(0.04f));
+    }
+
+    void Flourish(FightKey[] seq)
+    {
+        int len = seq.Length;
+        bossHp -= 3 + len;
+        hud.SetBossHp(Mathf.Max(0, bossHp) / (float)BossMaxHp);
+        points += 40 * len;
+        bossKnock = Mathf.Min(bossKnock + 0.5f, 1.2f);
+        Shake(0.14f, 0.25f);
+        fovKick = Mathf.Max(fovKick, 4.5f);
+        var expl = ExplosionController.Instance;
+        if (expl != null) expl.FlashNow(0.25f);
+        Sfx.Play(Sfx.Id.Star, 0.9f, 1.2f);
+        Vector3 hp = BossHitPoint();
+        BurstPiece.Spawn(hp, Palette.Accent, 16, 6f, 2.4f);
+        FloatingWord.Spawn(len + "단 콤보!", hp + new Vector3(0f, 0.9f, -0.5f), Palette.Accent, 0.9f, 3.2f);
+    }
+
+    IEnumerator Squash(Transform body)
+    {
+        // quick squash-and-stretch on the boss's body
+        float t = 0f;
+        const float dur = 0.12f;
+        while (t < dur && body != null)
+        {
+            t += Time.deltaTime;
+            float k = 1f - Mathf.Clamp01(t / dur);
+            body.localScale = new Vector3(1f + 0.1f * k, 1f - 0.1f * k, 1f + 0.1f * k);
+            yield return null;
+        }
+        if (body != null) body.localScale = Vector3.one;
+    }
+
+    IEnumerator HitStop(float seconds)
+    {
+        if (!active) yield break;
+        Time.timeScale = 0.05f;
+        float t = 0f;
+        while (t < seconds)
+        {
+            t += Time.unscaledDeltaTime;
+            yield return null;
+        }
+        if (active) Time.timeScale = 1f;
+    }
+
+    // ------------------------------------------------------------------ K.O.
+    IEnumerator KoSequence(CustomerKind kind, WeaponKind matched)
+    {
+        // let any weapon swing in flight finish first
+        float wait = 0f;
+        while (weaponBusy && wait < 0.6f) { wait += Time.unscaledDeltaTime; yield return null; }
+
+        var expl = ExplosionController.Instance;
+        Time.timeScale = 0.3f;
+        var w = weapons[matched];
+        w.gameObject.SetActive(true);
+        clerk.HeldItem = w.transform;
+        clerk.HeldEuler = new Vector3(-30f, 0f, 0f);
+        hud.Banner(ExplosionController.WeaponName(matched) + " 필살기!", Palette.Accent, 0.9f, 100f);
+
+        bool impacted = false;
+        StartCoroutine(clerk.Smash(0.5f, 0.2f, () => impacted = true));
+        while (!impacted) yield return null;
+
+        // the big hit
+        Vector3 hp = BossHitPoint();
+        Time.timeScale = 1f;
+        if (expl != null) expl.FlashNow(1f);
+        Sfx.Play(Sfx.Id.Boom);
+        Shake(0.45f, 0.5f);
+        fovKick = 8f;
+        BurstPiece.Spawn(hp, Palette.Accent, 30, 8f, 2.6f);
+        ExplosionController.ApplyMatchupEffect(kind, hp);
+        hud.Banner("K.O.!", Palette.Props, 1.6f);
+        FloatingWord.Spawn(ExplosionController.MatchupText(kind), hp + new Vector3(0f, 0.9f, -0.5f), Palette.Accent, 1.2f, 3.4f);
+
+        launching = true;
+        float t = 0f;
+        Vector3 v = new Vector3(11f, 7f, 0f);
+        while (t < 1.35f)
+        {
+            t += Time.deltaTime;
+            v.y -= 16f * Time.deltaTime;
+            bossRoot.localPosition += v * Time.deltaTime;
+            bossRoot.Rotate(0f, 0f, -720f * Time.deltaTime, Space.World);
+            yield return null;
+        }
+        launching = false;
+        bossRoot.gameObject.SetActive(false);
+        clerk.HeldItem = null;
+        w.gameObject.SetActive(false);
+        yield return new WaitForSecondsRealtime(0.25f);
+    }
+
+    // ------------------------------------------------------------------ weapon flavor
+    static string[] WordsFor(WeaponKind kind)
+    {
+        switch (kind)
+        {
+            case WeaponKind.Mop: return MopWords;
+            case WeaponKind.Umbrella: return UmbrellaWords;
+            case WeaponKind.RiceBall: return RiceWords;
+            case WeaponKind.CupNoodle: return NoodleWords;
+            case WeaponKind.BananaMilk: return MilkWords;
+            default: return PosWords;
+        }
+    }
+
+    static Color SparkFor(WeaponKind kind)
+    {
+        switch (kind)
+        {
+            case WeaponKind.Mop: return Palette.ShirtB;
+            case WeaponKind.Umbrella: return Palette.ShirtC;
+            case WeaponKind.RiceBall: return Palette.Wall;
+            case WeaponKind.CupNoodle: return Palette.SkinB;
+            case WeaponKind.BananaMilk: return Palette.Milk;
+            default: return Palette.Accent;
+        }
+    }
+
+    static Sfx.Id SfxFor(WeaponKind kind)
+    {
+        switch (kind)
+        {
+            case WeaponKind.Mop: return Sfx.Id.HitMop;
+            case WeaponKind.Umbrella: return Sfx.Id.HitUmbrella;
+            case WeaponKind.RiceBall: return Sfx.Id.HitRice;
+            case WeaponKind.CupNoodle: return Sfx.Id.HitNoodle;
+            case WeaponKind.BananaMilk: return Sfx.Id.HitMilk;
+            default: return Sfx.Id.HitPos;
+        }
+    }
+
+    static readonly string[] FistWords = { "퍽!", "빡!", "꽝!" };
+    static readonly string[] KickWords = { "펑!", "쿵!", "퍽!" };
+    static readonly string[] PosWords = { "철커덩!", "딸깍!", "삐빅!" };
+    static readonly string[] MopWords = { "철썩!", "찰싹!", "쓱싹!" };
+    static readonly string[] UmbrellaWords = { "휙!", "퍽!", "콕!" };
+    static readonly string[] RiceWords = { "쿵!", "꾹!", "철퍼덕!" };
+    static readonly string[] NoodleWords = { "촤악!", "후루룩!", "뜨거워!" };
+    static readonly string[] MilkWords = { "쭈욱!", "꿀꺽!", "퍽!" };
+}

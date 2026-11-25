@@ -30,6 +30,8 @@ public class FloatingWord : MonoBehaviour
         tmp.outlineColor = (Color32)Palette.Shadow;
         tmp.outlineWidth = 0.35f;
         tmp.rectTransform.sizeDelta = new Vector2(4f, 1.2f);
+        tmp.textWrappingMode = TextWrappingModes.NoWrap;   // long words ("10 콤보!") must stay on one line
+        tmp.overflowMode = TextOverflowModes.Overflow;
         fw.text = tmp;
     }
 

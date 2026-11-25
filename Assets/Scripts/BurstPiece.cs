@@ -9,11 +9,11 @@ public class BurstPiece : MonoBehaviour
     float lifeStart;
     Vector3 startScale;
 
-    public static void Spawn(Vector3 position, Color color, int count, float speed = 4f)
+    public static void Spawn(Vector3 position, Color color, int count, float speed = 4f, float scale = 1f)
     {
         for (int i = 0; i < count; i++)
         {
-            float size = Random.Range(0.05f, 0.13f);
+            float size = Random.Range(0.05f, 0.13f) * scale;
             var go = Prim.Make(PrimitiveType.Cube, null, "Spark", color, position, Vector3.one * size);
             var piece = go.AddComponent<BurstPiece>();
             Vector3 dir = Random.onUnitSphere;

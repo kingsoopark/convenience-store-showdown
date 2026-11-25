@@ -17,6 +17,9 @@ public class ViewController : MonoBehaviour
     float shakeLeft;
     float shakeDuration = 0.01f;
 
+    /// <summary>Brawl mode: Space is the attack button, so turning around is off.</summary>
+    public static bool AllowTurn = true;
+
     const float BaseFov = 60f;
     float fovKick;
 
@@ -63,7 +66,7 @@ public class ViewController : MonoBehaviour
         var kb = Keyboard.current;
         // Space is the barrage button during an explosion, so turning around is disabled then.
         bool exploding = ExplosionController.Instance != null && ExplosionController.Instance.Active;
-        if (!dayOver && !exploding && kb != null && kb.spaceKey.wasPressedThisFrame)
+        if (AllowTurn && !dayOver && !exploding && kb != null && kb.spaceKey.wasPressedThisFrame)
         {
             targetYaw = AtShelf ? 0f : 180f;
             Sfx.Play(Sfx.Id.Turn);

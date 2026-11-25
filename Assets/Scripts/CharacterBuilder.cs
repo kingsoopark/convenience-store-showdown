@@ -73,6 +73,30 @@ public static class CharacterBuilder
         return root;
     }
 
+    /// <summary>The clerk as an imagined fighter: green cap with a red headband tail, apron, and a determined glare.</summary>
+    public static Transform BuildClerk(Transform parent)
+    {
+        var root = Build(parent, Palette.Staff, Palette.Skin, CustomerKind.Normal);
+
+        Prim.Make(PrimitiveType.Sphere, root, "Cap", Palette.Staff, new Vector3(0f, 1.93f, -0.02f), new Vector3(0.58f, 0.32f, 0.54f));
+        Prim.Make(PrimitiveType.Cube, root, "CapBrim", Palette.Staff, new Vector3(0f, 1.85f, 0.27f), new Vector3(0.48f, 0.04f, 0.26f));
+        Prim.Make(PrimitiveType.Cube, root, "Headband", Palette.Props, new Vector3(0f, 1.88f, 0f), new Vector3(0.57f, 0.05f, 0.5f));
+        var tailA = Prim.Make(PrimitiveType.Cube, root, "BandTailA", Palette.Props, new Vector3(0.05f, 1.84f, -0.38f), new Vector3(0.05f, 0.04f, 0.3f));
+        tailA.transform.localRotation = Quaternion.Euler(20f, 0f, 0f);
+        var tailB = Prim.Make(PrimitiveType.Cube, root, "BandTailB", Palette.Props, new Vector3(-0.05f, 1.8f, -0.4f), new Vector3(0.05f, 0.04f, 0.3f));
+        tailB.transform.localRotation = Quaternion.Euler(35f, 0f, 0f);
+
+        Prim.Make(PrimitiveType.Cube, root, "Apron", Palette.Wall, new Vector3(0f, 0.95f, 0.21f), new Vector3(0.45f, 0.7f, 0.03f));
+        Prim.Make(PrimitiveType.Cube, root, "NameTag", Palette.Accent, new Vector3(-0.17f, 1.2f, 0.23f), new Vector3(0.12f, 0.07f, 0.01f));
+
+        // Fierce brows (inner ends low)
+        var browL = Prim.Make(PrimitiveType.Cube, root, "BrowL", Palette.Shadow, new Vector3(-0.1f, 1.86f, 0.235f), new Vector3(0.17f, 0.035f, 0.03f));
+        browL.transform.localRotation = Quaternion.Euler(0f, 0f, -22f);
+        var browR = Prim.Make(PrimitiveType.Cube, root, "BrowR", Palette.Shadow, new Vector3(0.1f, 1.86f, 0.235f), new Vector3(0.17f, 0.035f, 0.03f));
+        browR.transform.localRotation = Quaternion.Euler(0f, 0f, 22f);
+        return root;
+    }
+
     // Yellow tie and angry brows (inner ends low)
     static void AddGapjil(Transform root)
     {

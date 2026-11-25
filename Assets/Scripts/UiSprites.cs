@@ -47,6 +47,44 @@ public static class UiSprites
         return sprite;
     }
 
+    /// <summary>A bold up-pointing arrow. Rotate the Image for the other directions.</summary>
+    public static Sprite Arrow()
+    {
+        if (cache.TryGetValue("arrow", out var cached) && cached != null) return cached;
+
+        var poly = new[]
+        {
+            new Vector2(0.5f, 0.93f), new Vector2(0.9f, 0.5f), new Vector2(0.64f, 0.5f), new Vector2(0.64f, 0.08f),
+            new Vector2(0.36f, 0.08f), new Vector2(0.36f, 0.5f), new Vector2(0.1f, 0.5f)
+        };
+        const int size = 128;
+        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        tex.wrapMode = TextureWrapMode.Clamp;
+        tex.filterMode = FilterMode.Bilinear;
+        var px = new Color[size * size];
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                int hits = 0;
+                for (int sy = 0; sy < 3; sy++)
+                {
+                    for (int sx = 0; sx < 3; sx++)
+                    {
+                        var p = new Vector2((x + (sx + 0.5f) / 3f) / size, (y + (sy + 0.5f) / 3f) / size);
+                        if (Inside(poly, p)) hits++;
+                    }
+                }
+                px[y * size + x] = new Color(1f, 1f, 1f, hits / 9f);
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        var sprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+        cache["arrow"] = sprite;
+        return sprite;
+    }
+
     static bool Inside(Vector2[] poly, Vector2 p)
     {
         bool inside = false;

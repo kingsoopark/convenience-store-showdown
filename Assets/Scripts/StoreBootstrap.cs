@@ -21,8 +21,8 @@ public class StoreBootstrap : MonoBehaviour
         gameObject.AddComponent<ResultsScreen>();
         gameObject.AddComponent<MentalGauge>();
         gameObject.AddComponent<ExplosionController>();
+        ViewController.AllowTurn = false; // brawl mode: no chores, so no turning around
         gameObject.AddComponent<ViewController>();
-        gameObject.AddComponent<IdleTasks>();
         var store = gameObject.AddComponent<StoreManager>();
         store.Pay = pay;
         gameObject.AddComponent<ClickInput>();

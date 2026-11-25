@@ -15,12 +15,27 @@ public class Hud : MonoBehaviour
     RectTransform barRoot;
     RectTransform fillRect;
     Image fillImage;
+    public static Hud Instance { get; private set; }
+
+    /// <summary>During the imagined fight the store's own HUD text is hidden so it doesn't ghost through the arena.</summary>
+    public void SetFightMode(bool on)
+    {
+        if (dayText != null) dayText.enabled = !on;
+        if (timeText != null) timeText.enabled = !on;
+        if (scoreText != null) scoreText.enabled = !on;
+        if (hintText != null) hintText.enabled = !on;
+        if (taskText != null) taskText.enabled = !on;
+        if (centerText != null) centerText.enabled = !on;
+    }
+
+    TextMeshProUGUI barLabel;
     TextMeshProUGUI centerText;
     TextMeshProUGUI explodeText;
     Image flashImage;
 
     void Awake()
     {
+        Instance = this;
         var canvasGo = new GameObject("HUD Canvas");
         canvasGo.transform.SetParent(transform, false);
         var canvas = canvasGo.AddComponent<Canvas>();
@@ -94,6 +109,7 @@ public class Hud : MonoBehaviour
         // Mark where the explode option opens (50%)
         var markGo = new GameObject("Mark50", typeof(RectTransform), typeof(Image));
         markGo.transform.SetParent(rootGo.transform, false);
+        markGo.SetActive(false); // brawl mode: the bar is the boss's HP, no 50% mark
         var mark = markGo.GetComponent<RectTransform>();
         mark.anchorMin = new Vector2(0.5f, 0f);
         mark.anchorMax = new Vector2(0.5f, 1f);
@@ -104,7 +120,8 @@ public class Hud : MonoBehaviour
 
         // Off to the left so the 50% marker in the middle doesn't cut through the word
         var label = MakeText("Label", rootGo.transform, new Vector2(0.5f, 0.5f), new Vector2(-270f, 0f), TextAlignmentOptions.Center, 28f);
-        label.text = "인내심";
+        label.text = "진상 체력";
+        barLabel = label;
         label.color = Palette.Wall;
         label.outlineWidth = 0f;
         label.rectTransform.sizeDelta = new Vector2(200f, 44f);
@@ -145,7 +162,7 @@ public class Hud : MonoBehaviour
         dayText.text = StoreManager.DayNumber + "일차";
         taskText.text = m.DayOver ? ""
             : (m.ChangePhase ? "빳빳한 신권을 골라 주세요!" : (IdleTasks.Instance != null ? IdleTasks.Instance.Hint : ""));
-        hintText.text = m.DayOver ? "" : "스페이스: 뒤돌아보기";
+        hintText.text = m.DayOver ? "" : "방향키 + Z X C";
 
         var explosion = ExplosionController.Instance;
         centerText.text = explosion != null && !m.DayOver ? explosion.CenterText : "";
@@ -162,13 +179,12 @@ public class Hud : MonoBehaviour
             var max = fillRect.anchorMax;
             max.x = gauge.Value;
             fillRect.anchorMax = max;
-            fillImage.color = gauge.AtLimit
-                ? (Mathf.Repeat(Time.time * 6f, 1f) < 0.5f ? Palette.Props : Palette.Accent)
-                : Color.Lerp(Palette.Accent, Palette.Props, gauge.Value);
+            fillImage.color = Palette.Props;
+            barLabel.text = gauge.Label;
         }
         timeText.text = minutes + ":" + seconds.ToString("00");
         scoreText.text = "점수 " + m.Score;
-        comboText.text = m.Combo >= 2 ? "콤보 x" + m.Combo : "";
+        comboText.text = ""; // the big combo counter is shown in the middle of the screen
         messageText.text = ""; // the results screen takes over at day end
     }
 }

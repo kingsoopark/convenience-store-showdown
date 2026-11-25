@@ -40,12 +40,36 @@ public class StoreManager : MonoBehaviour
     public int BestCombo { get; private set; }
     public int ExplosionScore { get; private set; }
     public int PatienceScore { get; private set; }
-    public int StarScore { get { return ExplosionScore + PatienceScore; } }
+    public int StarScore { get { return Score; } }   // brawl mode: stars come from the whole score
     public int Stars { get; private set; }
     public int CoinsEarned { get; private set; }
-    public const int TwoStarScore = 200;
-    public const int ThreeStarScore = 300;
+    public const int TwoStarScore = 8000;
+    public const int ThreeStarScore = 16000;
+    public const int ScorePerCoin = 20;
     public const float RestartDelay = 1.8f;
+
+    /// <summary>The brawl reports the current combo so the HUD / results can show it.</summary>
+    public void ReportCombo(int combo)
+    {
+        Combo = combo;
+        BestCombo = Mathf.Max(BestCombo, combo);
+    }
+
+    /// <summary>A short taunt from the boss as it steps up to be beaten.</summary>
+    public void Taunt(Customer c)
+    {
+        string[] lines;
+        switch (c.Kind)
+        {
+            case CustomerKind.Messy: lines = MessyLines; break;
+            case CustomerKind.Thrower: lines = ThrowerLines; break;
+            case CustomerKind.Beggar: lines = BeggarLines; break;
+            case CustomerKind.Drunk: lines = DrunkLines; break;
+            case CustomerKind.NewBill: lines = NewBillLines; break;
+            default: lines = RudeLines; break;
+        }
+        Provoke(c, 0f, lines[Random.Range(0, lines.Length)]);
+    }
 
     /// <summary>Called when the clerk snaps: clears the counter and freezes normal checkout.</summary>
     public void BeginExplosion()
@@ -184,7 +208,8 @@ public class StoreManager : MonoBehaviour
         {
             Spawn();
             // Most gaps are short; some are a quiet 8-12 s window for chores (design: idle time capped around 10-15 s).
-            nextSpawn = Time.time + (Random.value < 0.4f ? Random.Range(8f, 12f) : Random.Range(2.5f, 4.5f));
+            // Brawl mode: bosses keep coming, no quiet gaps.
+            nextSpawn = Time.time + Random.Range(1.0f, 2.0f);
         }
     }
 
@@ -196,14 +221,10 @@ public class StoreManager : MonoBehaviour
         var c = go.AddComponent<Customer>();
         // The second customer is always rude so the player meets the mechanic early; later ones 35% of the time.
         // The first three rude customers introduce each type in turn; after that it is random.
-        bool rude = spawnCount == 1 || (spawnCount > 1 && Random.value < 0.35f);
+        // Brawl mode: every customer is a boss to beat up. The first six introduce each type in turn.
         spawnCount++;
-        CustomerKind kind = CustomerKind.Normal;
-        if (rude)
-        {
-            kind = rudeSpawned < 6 ? (CustomerKind)(rudeSpawned + 1) : (CustomerKind)Random.Range(1, 7);
-            rudeSpawned++;
-        }
+        CustomerKind kind = rudeSpawned < 6 ? (CustomerKind)(rudeSpawned + 1) : (CustomerKind)Random.Range(1, 7);
+        rudeSpawned++;
         var body = CharacterBuilder.Build(go.transform, Palette.RandomShirt(), Palette.RandomSkin(), kind);
         body.gameObject.AddComponent<Wobble>();
         if (kind == CustomerKind.Drunk) go.AddComponent<Sway>();
@@ -218,8 +239,19 @@ public class StoreManager : MonoBehaviour
     {
         if (current == null && queue.Count > 0 && queue[0] == c)
         {
-            BeginCheckout(c);
+            BeginBrawl(c);
         }
+    }
+
+    /// <summary>Brawl mode: no checkout. The boss steps up, taunts, and the beating begins.</summary>
+    void BeginBrawl(Customer c)
+    {
+        current = c;
+        c.checkoutStart = Time.time;
+        activeItems.Clear();
+        remaining = 0;
+        var brawl = ExplosionController.Instance;
+        if (brawl != null) brawl.StartBrawl(c);
     }
 
     void BeginCheckout(Customer c)
@@ -461,7 +493,7 @@ public class StoreManager : MonoBehaviour
         if (MentalGauge.Instance != null) MentalGauge.Instance.End();
 
         Stars = 1 + (StarScore >= TwoStarScore ? 1 : 0) + (StarScore >= ThreeStarScore ? 1 : 0);
-        CoinsEarned = Mathf.RoundToInt(StarScore / 5f);
+        CoinsEarned = Mathf.RoundToInt(StarScore / (float)ScorePerCoin);
         TotalCoins += CoinsEarned;
         Debug.Log("[Store] Day over. Served=" + Served + " score=" + Score + " starScore=" + StarScore
                   + " stars=" + Stars + " coins=+" + CoinsEarned + " (total " + TotalCoins + ")");
