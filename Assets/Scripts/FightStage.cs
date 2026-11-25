@@ -67,6 +67,7 @@ public class FightStage : MonoBehaviour
     {
         Instance = this;
         hud = gameObject.AddComponent<FightHud>();
+        LoadCustomCombos();
 
         // Test hook for verifying a built player: "ConvenienceStoreShowdown.exe -autofight" plays the keys itself.
         foreach (var arg in System.Environment.GetCommandLineArgs())
@@ -219,6 +220,7 @@ public class FightStage : MonoBehaviour
         public string Name;
         public FightKey[] Keys;
         public int Bonus;   // extra damage
+        public bool Custom; // made by the player
     }
 
     struct KeyStamp
@@ -229,7 +231,7 @@ public class FightStage : MonoBehaviour
 
     const float ComboGap = 0.7f;   // max seconds between keys of one combo
 
-    static readonly ComboDef[] Combos =
+    static readonly List<ComboDef> Combos = new List<ComboDef>
     {
         new ComboDef { Name = "난타",        Keys = new[] { FightKey.Punch, FightKey.Punch, FightKey.Punch }, Bonus = 6 },
         new ComboDef { Name = "돌려차기",    Keys = new[] { FightKey.Punch, FightKey.Punch, FightKey.Kick },  Bonus = 9 },
@@ -238,20 +240,151 @@ public class FightStage : MonoBehaviour
         new ComboDef { Name = "띄워 꽂기",   Keys = new[] { FightKey.Up, FightKey.Punch, FightKey.Down },     Bonus = 14 },
         new ComboDef { Name = "필살 무기",   Keys = new[] { FightKey.Punch, FightKey.Kick, FightKey.Weapon }, Bonus = 16 },
     };
+    const int BuiltInCombos = 6;
+    const int MaxCustomCombos = 4;
+    const string PrefsKey = "custom_combos";
+
+    // ---- the player's own combos, saved between runs ----
+    static void LoadCustomCombos()
+    {
+        while (Combos.Count > BuiltInCombos) Combos.RemoveAt(Combos.Count - 1);
+        try
+        {
+            string raw = PlayerPrefs.GetString(PrefsKey, "");
+            if (string.IsNullOrEmpty(raw)) return;
+            foreach (var entry in raw.Split(';'))
+            {
+                var parts = entry.Split('|');
+                if (parts.Length != 2) continue;
+                var keys = new List<FightKey>();
+                foreach (var k in parts[1].Split(','))
+                {
+                    int v;
+                    if (int.TryParse(k, out v) && v >= 0 && v <= 6) keys.Add((FightKey)v);
+                }
+                if (keys.Count >= 2 && keys.Count <= 5 && Combos.Count < BuiltInCombos + MaxCustomCombos)
+                    Combos.Add(new ComboDef { Name = parts[0], Keys = keys.ToArray(), Bonus = CustomBonus(keys.Count), Custom = true });
+            }
+        }
+        catch (System.Exception) { /* a broken save just means no custom combos */ }
+    }
+
+    static void SaveCustomCombos()
+    {
+        try
+        {
+            var entries = new List<string>();
+            for (int i = BuiltInCombos; i < Combos.Count; i++)
+            {
+                var ints = new List<string>();
+                foreach (var k in Combos[i].Keys) ints.Add(((int)k).ToString());
+                entries.Add(Combos[i].Name + "|" + string.Join(",", ints.ToArray()));
+            }
+            PlayerPrefs.SetString(PrefsKey, string.Join(";", entries.ToArray()));
+            PlayerPrefs.Save();
+        }
+        catch (System.Exception) { }
+    }
+
+    static int CustomBonus(int keyCount) { return Mathf.Min(24, 3 + 3 * keyCount); }   // longer = stronger
+
+    /// <summary>Returns an error message, or null if the key list can become a new combo.</summary>
+    static string ValidateCombo(List<FightKey> keys)
+    {
+        if (keys.Count < 2) return "키를 2개 이상 눌러 주세요";
+        if (Combos.Count >= BuiltInCombos + MaxCustomCombos) return "내 콤보는 " + MaxCustomCombos + "개까지! Delete로 지워 주세요";
+        foreach (var c in Combos)
+        {
+            int n = Mathf.Min(c.Keys.Length, keys.Count);
+            bool prefix = true;
+            for (int i = 0; i < n; i++) if (c.Keys[i] != keys[i]) { prefix = false; break; }
+            if (prefix) return "'" + c.Name + "'와 겹쳐요 (앞부분이 같아요)";
+        }
+        return null;
+    }
+
+    /// <summary>Adds (and saves) a player-made combo. Returns an error message, or null on success.</summary>
+    public static string TryAddCustomCombo(List<FightKey> keys)
+    {
+        string err = ValidateCombo(keys);
+        if (err != null) return err;
+        int number = Combos.Count - BuiltInCombos + 1;
+        Combos.Add(new ComboDef { Name = "내 콤보 " + number, Keys = keys.ToArray(), Bonus = CustomBonus(keys.Count), Custom = true });
+        SaveCustomCombos();
+        return null;
+    }
+
+    /// <summary>Test hook: forget all custom combos (memory and saved).</summary>
+    public static void ClearCustomCombos()
+    {
+        while (Combos.Count > BuiltInCombos) Combos.RemoveAt(Combos.Count - 1);
+        SaveCustomCombos();
+    }
+
+    IEnumerator EditCombo()
+    {
+        float savedScale = Time.timeScale;
+        Time.timeScale = 0f;                       // the fight waits while you design
+        hud.ShowEditor(true);
+        var keys = new List<FightKey>();
+        string msg = "";
+        hud.SetEditor(keys, msg);
+        yield return null;                         // swallow the Enter that opened the editor
+
+        while (true)
+        {
+            var kb = UnityEngine.InputSystem.Keyboard.current;
+            bool changed = false;
+            if (kb != null)
+            {
+                if (kb.escapeKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame) break;
+                if (kb.backspaceKey.wasPressedThisFrame && keys.Count > 0) { keys.RemoveAt(keys.Count - 1); msg = ""; changed = true; }
+                else if (kb.deleteKey.wasPressedThisFrame)
+                {
+                    if (Combos.Count > BuiltInCombos)
+                    {
+                        string gone = Combos[Combos.Count - 1].Name;
+                        Combos.RemoveAt(Combos.Count - 1);
+                        SaveCustomCombos();
+                        msg = "'" + gone + "' 삭제했어요";
+                    }
+                    else msg = "지울 내 콤보가 없어요";
+                    changed = true;
+                }
+                else if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame)
+                {
+                    string err = TryAddCustomCombo(keys);
+                    if (err != null) { msg = err; changed = true; }
+                    else break;
+                }
+            }
+            FightKey k;
+            if (!changed && keys.Count < 5 && FightInput.TryGet(out k)) { keys.Add(k); msg = ""; changed = true; }
+            else if (!changed && keys.Count >= 5 && FightInput.TryGet(out k)) { msg = "최대 5개예요. Enter로 저장하세요"; changed = true; }
+            if (changed) hud.SetEditor(keys, msg);
+            yield return null;
+        }
+
+        hud.ShowEditor(false);
+        Time.timeScale = savedScale <= 0f ? 1f : savedScale;
+        inputLog.Clear();
+        hud.ShowMoveList(ComboNames(), ComboKeys());
+        hud.SetMoveProgress(MatchProgress());
+    }
 
     readonly List<KeyStamp> inputLog = new List<KeyStamp>();
     readonly Queue<FightKey> simQueue = new Queue<FightKey>();
 
     static string[] ComboNames()
     {
-        var n = new string[Combos.Length];
+        var n = new string[Combos.Count];
         for (int i = 0; i < n.Length; i++) n[i] = Combos[i].Name;
         return n;
     }
 
     static FightKey[][] ComboKeys()
     {
-        var k = new FightKey[Combos.Length][];
+        var k = new FightKey[Combos.Count][];
         for (int i = 0; i < k.Length; i++) k[i] = Combos[i].Keys;
         return k;
     }
@@ -259,8 +392,8 @@ public class FightStage : MonoBehaviour
     /// <summary>How many keys of each combo the recent presses already match (for the on-screen list).</summary>
     int[] MatchProgress()
     {
-        var p = new int[Combos.Length];
-        for (int c = 0; c < Combos.Length; c++)
+        var p = new int[Combos.Count];
+        for (int c = 0; c < Combos.Count; c++)
         {
             var keys = Combos[c].Keys;
             for (int len = Mathf.Min(keys.Length - 1, inputLog.Count); len >= 1; len--)
@@ -285,7 +418,7 @@ public class FightStage : MonoBehaviour
 
     int MatchedCombo()
     {
-        for (int c = 0; c < Combos.Length; c++)
+        for (int c = 0; c < Combos.Count; c++)
         {
             if (inputLog.Count >= Combos[c].Keys.Length && TailMatches(Combos[c].Keys, Combos[c].Keys.Length)) return c;
         }
@@ -302,7 +435,7 @@ public class FightStage : MonoBehaviour
         {
             if (Random.value < 0.6f)
             {
-                foreach (var k in Combos[Random.Range(0, Combos.Length)].Keys) simQueue.Enqueue(k);
+                foreach (var k in Combos[Random.Range(0, Combos.Count)].Keys) simQueue.Enqueue(k);
             }
             else
             {
@@ -364,6 +497,19 @@ public class FightStage : MonoBehaviour
             {
                 combo = 0;
                 hud.SetCombo(0);
+            }
+
+            // Tab opens/closes the combo window, Enter opens the combo editor (the fight pauses while it is open)
+            var kb0 = UnityEngine.InputSystem.Keyboard.current;
+            if (!SimulateInput && kb0 != null)
+            {
+                if (kb0.tabKey.wasPressedThisFrame) hud.ToggleMoveList();
+                if (kb0.enterKey.wasPressedThisFrame || kb0.numpadEnterKey.wasPressedThisFrame)
+                {
+                    yield return EditCombo();
+                    yield return null;   // the key that closed the editor must not also act in the fight
+                    continue;
+                }
             }
 
             // free attacking: every key does its move straight away; named combos are bonuses on top

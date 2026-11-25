@@ -277,7 +277,9 @@ public class FightHud : MonoBehaviour
         moveRoot.sizeDelta = new Vector2(520f, names.Length * 66f);
 
         var title = Hud.MakeText("Title", moveRoot, new Vector2(0f, 1f), new Vector2(0f, 0f), TextAlignmentOptions.TopLeft, 30f);
-        title.text = "콤보표 (자유롭게 때리세요!)";
+        title.text = "콤보표   Tab 닫기 · Enter 내 콤보";
+        title.textWrappingMode = TextWrappingModes.NoWrap;
+        title.fontSize = 26f;
         title.color = Palette.Wall;
         title.outlineColor = (Color32)Palette.Shadow;
         title.outlineWidth = 0.3f;
@@ -309,16 +311,117 @@ public class FightHud : MonoBehaviour
             }
             moveTiles.Add(tiles);
         }
+        SetMoveListVisible(moveVisible);   // keep the open/closed state across fights and edits
     }
 
     public void HideMoveList()
     {
         if (moveRoot != null) Destroy(moveRoot.gameObject);
         moveRoot = null;
+        if (moveHint != null) Destroy(moveHint.gameObject);
+        moveHint = null;
         moveTiles.Clear();
         moveNames.Clear();
         flashRow = -1;
+        ShowEditor(false);
     }
+
+    // ---- open / close the combo window ----
+    TextMeshProUGUI moveHint;
+    bool moveVisible = true;
+
+    public bool MoveListVisible { get { return moveVisible; } }
+
+    public void ToggleMoveList()
+    {
+        SetMoveListVisible(!moveVisible);
+    }
+
+    public void SetMoveListVisible(bool visible)
+    {
+        moveVisible = visible;
+        if (moveRoot != null) moveRoot.gameObject.SetActive(visible);
+        if (moveHint == null && bars != null)
+        {
+            moveHint = Hud.MakeText("MoveHint", bars.transform, new Vector2(0f, 1f), new Vector2(60f, -270f), TextAlignmentOptions.TopLeft, 30f);
+            moveHint.text = "Tab: 콤보표 열기   Enter: 내 콤보 만들기";
+            moveHint.color = Palette.Wall;
+            moveHint.outlineColor = (Color32)Palette.Shadow;
+            moveHint.outlineWidth = 0.3f;
+            moveHint.rectTransform.sizeDelta = new Vector2(700f, 44f);
+        }
+        if (moveHint != null) moveHint.gameObject.SetActive(!visible);
+    }
+
+    // ---- combo editor (paused while open) ----
+    RectTransform editorRoot;
+    RectTransform editorTiles;
+    TextMeshProUGUI editorMessage;
+
+    public void ShowEditor(bool on)
+    {
+        if (!on)
+        {
+            if (editorRoot != null) Destroy(editorRoot.gameObject);
+            editorRoot = null;
+            editorTiles = null;
+            editorMessage = null;
+            if (moveRoot != null) SetMoveListVisible(moveVisible);   // bring the combo window back
+            return;
+        }
+        if (editorRoot != null) return;
+        if (moveRoot != null) moveRoot.gameObject.SetActive(false);   // the editor sits on top of it
+        if (moveHint != null) moveHint.gameObject.SetActive(false);
+        var panel = NewImage("ComboEditor", bars.transform, new Color(Palette.Shadow.r, Palette.Shadow.g, Palette.Shadow.b, 0.92f));
+        editorRoot = panel.rectTransform;
+        editorRoot.anchorMin = editorRoot.anchorMax = editorRoot.pivot = new Vector2(0.5f, 0.5f);
+        editorRoot.anchoredPosition = new Vector2(0f, 20f);
+        editorRoot.sizeDelta = new Vector2(1300f, 520f);
+
+        var title = Hud.MakeText("Title", editorRoot, new Vector2(0.5f, 1f), new Vector2(0f, -30f), TextAlignmentOptions.Top, 64f);
+        title.text = "내 콤보 만들기";
+        title.color = Palette.Accent;
+        title.outlineWidth = 0f;
+        title.rectTransform.sizeDelta = new Vector2(1200f, 90f);
+
+        var tilesGo = new GameObject("Tiles", typeof(RectTransform));
+        tilesGo.transform.SetParent(editorRoot, false);
+        editorTiles = tilesGo.GetComponent<RectTransform>();
+        editorTiles.anchorMin = editorTiles.anchorMax = editorTiles.pivot = new Vector2(0.5f, 0.5f);
+        editorTiles.anchoredPosition = new Vector2(0f, 20f);
+        editorTiles.sizeDelta = Vector2.zero;
+
+        editorMessage = Hud.MakeText("Message", editorRoot, new Vector2(0.5f, 0f), new Vector2(0f, 150f), TextAlignmentOptions.Center, 38f);
+        editorMessage.color = Palette.Wall;
+        editorMessage.outlineWidth = 0f;
+        editorMessage.rectTransform.sizeDelta = new Vector2(1200f, 60f);
+
+        var help = Hud.MakeText("Help", editorRoot, new Vector2(0.5f, 0f), new Vector2(0f, 40f), TextAlignmentOptions.Center, 30f);
+        help.text = "키를 순서대로 누르세요 (2~5개)  ·  Enter 저장  ·  Backspace 지우기\nDelete 마지막 내 콤보 삭제  ·  Esc 닫기";
+        help.color = Palette.Wall;
+        help.outlineWidth = 0f;
+        help.rectTransform.sizeDelta = new Vector2(1250f, 100f);
+    }
+
+    public void SetEditor(List<FightKey> keys, string message)
+    {
+        if (editorTiles == null) return;
+        for (int i = editorTiles.childCount - 1; i >= 0; i--) Destroy(editorTiles.GetChild(i).gameObject);
+        int n = keys.Count;
+        for (int i = 0; i < n; i++)
+        {
+            var tile = new GameObject("Tile", typeof(RectTransform));
+            tile.transform.SetParent(editorTiles, false);
+            var rt = tile.GetComponent<RectTransform>();
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = new Vector2((i - (n - 1) / 2f) * 150f, 0f);
+            rt.sizeDelta = new Vector2(130f, 130f);
+            BuildKeyFace(rt, keys[i]).color = Palette.Accent;
+        }
+        editorMessage.text = message;
+    }
+
+    public bool EditorOpen { get { return editorRoot != null; } }
 
     /// <summary>Highlights, per combo, how many of its keys the player has already pressed.</summary>
     public void SetMoveProgress(int[] progress)
