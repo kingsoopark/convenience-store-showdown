@@ -212,33 +212,106 @@ public class FightStage : MonoBehaviour
         }
     }
 
-    FightKey[] NextSequence(int index)
+    // ------------------------------------------------------------------ combos
+    // Free attacking: every key works on its own. These named inputs (pressed quickly, in order) are bonus moves.
+    class ComboDef
     {
-        int len = index < 2 ? 2 : (index < 5 ? 3 : 4);
-        int kindOfSeq = index % 3;       // 0 plain, 1 juggle (launch ... slam), 2 store-item finisher
-        FightKey Hit() { return Random.value < 0.5f ? FightKey.Punch : FightKey.Kick; }
+        public string Name;
+        public FightKey[] Keys;
+        public int Bonus;   // extra damage
+    }
 
-        if (kindOfSeq == 1)
-        {
-            // launcher, air hits, then slam into the floor:  ↑ Z (X) ↓
-            len = Mathf.Max(3, len);
-            var j = new FightKey[len];
-            j[0] = FightKey.Up;
-            for (int i = 1; i < len - 1; i++) j[i] = Hit();
-            j[len - 1] = FightKey.Down;
-            return j;
-        }
+    struct KeyStamp
+    {
+        public FightKey Key;
+        public float Time;
+    }
 
-        bool special = kindOfSeq == 2;
-        var seq = new FightKey[len];
-        for (int i = 0; i < len - 1; i++)
+    const float ComboGap = 0.7f;   // max seconds between keys of one combo
+
+    static readonly ComboDef[] Combos =
+    {
+        new ComboDef { Name = "난타",        Keys = new[] { FightKey.Punch, FightKey.Punch, FightKey.Punch }, Bonus = 6 },
+        new ComboDef { Name = "돌려차기",    Keys = new[] { FightKey.Punch, FightKey.Punch, FightKey.Kick },  Bonus = 9 },
+        new ComboDef { Name = "연속 킥",     Keys = new[] { FightKey.Kick, FightKey.Kick, FightKey.Kick },    Bonus = 9 },
+        new ComboDef { Name = "돌진 펀치",   Keys = new[] { FightKey.Right, FightKey.Right, FightKey.Punch }, Bonus = 11 },
+        new ComboDef { Name = "띄워 꽂기",   Keys = new[] { FightKey.Up, FightKey.Punch, FightKey.Down },     Bonus = 14 },
+        new ComboDef { Name = "필살 무기",   Keys = new[] { FightKey.Punch, FightKey.Kick, FightKey.Weapon }, Bonus = 16 },
+    };
+
+    readonly List<KeyStamp> inputLog = new List<KeyStamp>();
+    readonly Queue<FightKey> simQueue = new Queue<FightKey>();
+
+    static string[] ComboNames()
+    {
+        var n = new string[Combos.Length];
+        for (int i = 0; i < n.Length; i++) n[i] = Combos[i].Name;
+        return n;
+    }
+
+    static FightKey[][] ComboKeys()
+    {
+        var k = new FightKey[Combos.Length][];
+        for (int i = 0; i < k.Length; i++) k[i] = Combos[i].Keys;
+        return k;
+    }
+
+    /// <summary>How many keys of each combo the recent presses already match (for the on-screen list).</summary>
+    int[] MatchProgress()
+    {
+        var p = new int[Combos.Length];
+        for (int c = 0; c < Combos.Length; c++)
         {
-            bool arrow = len >= 3 && i == 0 && Random.value < 0.5f;
-            // the special's arrow is the launcher, so the weapon smash comes down on an airborne boss
-            seq[i] = arrow ? (special ? FightKey.Up : Arrows[Random.Range(0, Arrows.Length)]) : Hit();
+            var keys = Combos[c].Keys;
+            for (int len = Mathf.Min(keys.Length - 1, inputLog.Count); len >= 1; len--)
+            {
+                if (TailMatches(keys, len)) { p[c] = len; break; }
+            }
         }
-        seq[len - 1] = special ? FightKey.Weapon : Hit();
-        return seq;
+        return p;
+    }
+
+    bool TailMatches(FightKey[] keys, int len)
+    {
+        int start = inputLog.Count - len;
+        for (int i = 0; i < len; i++)
+        {
+            if (inputLog[start + i].Key != keys[i]) return false;
+            if (i > 0 && inputLog[start + i].Time - inputLog[start + i - 1].Time > ComboGap) return false;
+        }
+        // a stale half-combo should not stay highlighted forever
+        return Time.time - inputLog[inputLog.Count - 1].Time <= ComboGap;
+    }
+
+    int MatchedCombo()
+    {
+        for (int c = 0; c < Combos.Length; c++)
+        {
+            if (inputLog.Count >= Combos[c].Keys.Length && TailMatches(Combos[c].Keys, Combos[c].Keys.Length)) return c;
+        }
+        return -1;
+    }
+
+    /// <summary>Test hook: plays like a person mashing freely, with a named combo thrown in every so often.</summary>
+    bool SimNextKey(out FightKey key)
+    {
+        key = FightKey.Punch;
+        if (Time.time < nextSimKey) return false;
+        nextSimKey = Time.time + SimKeyInterval;
+        if (simQueue.Count == 0)
+        {
+            if (Random.value < 0.6f)
+            {
+                foreach (var k in Combos[Random.Range(0, Combos.Length)].Keys) simQueue.Enqueue(k);
+            }
+            else
+            {
+                int n = Random.Range(2, 5);
+                for (int i = 0; i < n; i++) simQueue.Enqueue((FightKey)Random.Range(0, 7));
+            }
+        }
+        key = simQueue.Dequeue();
+        return true;
     }
 
     // ------------------------------------------------------------------ the fight
@@ -276,12 +349,12 @@ public class FightStage : MonoBehaviour
         yield return new WaitForSecondsRealtime(0.8f);
 
         // ---- the fight ----
-        int seqIndex = 0;
-        var seq = NextSequence(seqIndex);
-        int progress = 0;
-        hud.SetPrompt(seq, progress);
         float fightTime = 0f;
         active = true;
+        inputLog.Clear();
+        simQueue.Clear();
+        hud.ShowMoveList(ComboNames(), ComboKeys());
+        hud.SetMoveProgress(MatchProgress());
 
         while (bossHp > 0 && fightTime < TimeLimit && !store.DayOver)
         {
@@ -293,55 +366,34 @@ public class FightStage : MonoBehaviour
                 hud.SetCombo(0);
             }
 
+            // free attacking: every key does its move straight away; named combos are bonuses on top
             FightKey key = FightKey.Punch;
             bool got = false;
-            if (SimulateInput)
-            {
-                if (Time.time >= nextSimKey)
-                {
-                    nextSimKey = Time.time + SimKeyInterval;
-                    key = Random.value < SimMistakeChance ? (FightKey)Random.Range(0, 7) : seq[progress];
-                    got = true;
-                }
-            }
-            else
-            {
-                got = FightInput.TryGet(out key);
-            }
+            if (SimulateInput) got = SimNextKey(out key);
+            else got = FightInput.TryGet(out key);
 
             if (got)
             {
-                if (key == seq[progress])
+                Perform(key);
+                inputLog.Add(new KeyStamp { Key = key, Time = Time.time });
+                if (inputLog.Count > 8) inputLog.RemoveAt(0);
+                int hit = MatchedCombo();
+                if (hit >= 0)
                 {
-                    Perform(key);
-                    progress++;
-                    if (progress >= seq.Length)
-                    {
-                        Flourish(seq);
-                        res.Sequences++;
-                        seqIndex++;
-                        seq = NextSequence(seqIndex);
-                        progress = 0;
-                    }
-                    hud.SetPrompt(seq, progress);
+                    var def = Combos[hit];
+                    Flourish(def.Name, def.Keys.Length, def.Bonus);
+                    if (def.Name == "돌진 펀치") bossKnock = Mathf.Min(bossKnock + 0.8f, 1.2f);
+                    res.Sequences++;
+                    hud.FlashMove(hit);
+                    inputLog.Clear();
                 }
-                else
-                {
-                    // wrong key: the combo fumbles
-                    hud.Fumble();
-                    Sfx.Play(Sfx.Id.Provoke, 0.6f, 0.7f);
-                    progress = 0;
-                    combo = 0;
-                    hud.SetCombo(0);
-                    hud.SetPrompt(seq, 0);
-                    hud.Fumble();
-                }
+                hud.SetMoveProgress(MatchProgress());
             }
             yield return null;
         }
 
-        bool cleared = bossHp <= 0 && !store.DayOver;
-        hud.ClearPrompt();
+        bool cleared = bossHp > 0 ? false : !store.DayOver;
+        hud.HideMoveList();
         active = false;
 
         // ---- K.O. ----
@@ -665,14 +717,9 @@ public class FightStage : MonoBehaviour
 
     void DoWeapon()
     {
+        if (weaponBusy) return;   // one swing at a time: mashing C can't skip the wind-up
         var kind = rotation[weaponUse % rotation.Count];
-        weaponUse++;
-        if (weaponBusy)
-        {
-            HitBoss(8, kind, 2.4f, WordsFor(kind), SparkFor(kind));
-            Sfx.Play(SfxFor(kind), 1f, 1f);
-            return;
-        }
+        weaponUse++;   // one swing at a time: mashing C can't skip the wind-up
         StartCoroutine(WeaponSmash(kind));
     }
 
@@ -748,10 +795,9 @@ public class FightStage : MonoBehaviour
         if (hits % 6 == 0) StartCoroutine(HitStop(0.04f));
     }
 
-    void Flourish(FightKey[] seq)
+    void Flourish(string name, int len, int bonus)
     {
-        int len = seq.Length;
-        bossHp -= 3 + len;
+        bossHp -= bonus;
         hud.SetBossHp(Mathf.Max(0, bossHp) / (float)BossMaxHp);
         points += 40 * len;
         bossKnock = Mathf.Min(bossKnock + 0.5f, 1.2f);
@@ -762,7 +808,7 @@ public class FightStage : MonoBehaviour
         Sfx.Play(Sfx.Id.Star, 0.9f, 1.2f);
         Vector3 hp = BossHitPoint();
         BurstPiece.Spawn(hp, Palette.Accent, 16, 6f, 2.4f);
-        FloatingWord.Spawn(len + "단 콤보!", hp + new Vector3(0f, 0.9f, -0.5f), Palette.Accent, 0.9f, 3.2f);
+        FloatingWord.Spawn(name + "!", hp + new Vector3(0f, 0.9f, -0.5f), Palette.Accent, 0.9f, 3.2f);
     }
 
     IEnumerator Squash(Transform body)

@@ -158,6 +158,7 @@ public class FightHud : MonoBehaviour
     {
         bars.SetActive(false);
         ClearPrompt();
+        HideMoveList();
     }
 
     public void SetBossHp(float fraction)
@@ -256,6 +257,116 @@ public class FightHud : MonoBehaviour
             }
         }
         RefreshColors();
+    }
+
+    // ------------------------------------------------------------------ move list (the named combos)
+    RectTransform moveRoot;
+    readonly List<List<Image>> moveTiles = new List<List<Image>>();
+    readonly List<TextMeshProUGUI> moveNames = new List<TextMeshProUGUI>();
+    float flashRowUntil;
+    int flashRow = -1;
+
+    public void ShowMoveList(string[] names, FightKey[][] seqs)
+    {
+        HideMoveList();
+        var go = new GameObject("MoveList", typeof(RectTransform));
+        go.transform.SetParent(bars.transform, false);
+        moveRoot = go.GetComponent<RectTransform>();
+        moveRoot.anchorMin = moveRoot.anchorMax = moveRoot.pivot = new Vector2(0f, 1f);
+        moveRoot.anchoredPosition = new Vector2(60f, -270f);
+        moveRoot.sizeDelta = new Vector2(520f, names.Length * 66f);
+
+        var title = Hud.MakeText("Title", moveRoot, new Vector2(0f, 1f), new Vector2(0f, 0f), TextAlignmentOptions.TopLeft, 30f);
+        title.text = "콤보표 (자유롭게 때리세요!)";
+        title.color = Palette.Wall;
+        title.outlineColor = (Color32)Palette.Shadow;
+        title.outlineWidth = 0.3f;
+        title.rectTransform.sizeDelta = new Vector2(520f, 40f);
+
+        for (int r = 0; r < names.Length; r++)
+        {
+            float y = -48f - r * 72f;
+            var name = Hud.MakeText("Name" + r, moveRoot, new Vector2(0f, 1f), new Vector2(0f, y), TextAlignmentOptions.TopLeft, 34f);
+            name.text = names[r];
+            name.color = Palette.Wall;
+            name.outlineColor = (Color32)Palette.Shadow;
+            name.outlineWidth = 0.3f;
+            name.rectTransform.sizeDelta = new Vector2(225f, 56f);
+            name.fontSize = 38f;
+            moveNames.Add(name);
+
+            var tiles = new List<Image>();
+            for (int i = 0; i < seqs[r].Length; i++)
+            {
+                var tile = new GameObject("Tile", typeof(RectTransform));
+                tile.transform.SetParent(moveRoot, false);
+                var rt = tile.GetComponent<RectTransform>();
+                rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 1f);
+                rt.anchoredPosition = new Vector2(230f + i * 72f, y);
+                rt.sizeDelta = new Vector2(130f, 130f);
+                rt.localScale = Vector3.one * 0.5f;
+                tiles.Add(BuildKeyFace(rt, seqs[r][i]));
+            }
+            moveTiles.Add(tiles);
+        }
+    }
+
+    public void HideMoveList()
+    {
+        if (moveRoot != null) Destroy(moveRoot.gameObject);
+        moveRoot = null;
+        moveTiles.Clear();
+        moveNames.Clear();
+        flashRow = -1;
+    }
+
+    /// <summary>Highlights, per combo, how many of its keys the player has already pressed.</summary>
+    public void SetMoveProgress(int[] progress)
+    {
+        for (int r = 0; r < moveTiles.Count; r++)
+        {
+            int p = r < progress.Length ? progress[r] : 0;
+            for (int i = 0; i < moveTiles[r].Count; i++)
+                moveTiles[r][i].color = i < p ? Palette.Staff : Palette.Wall;
+            moveNames[r].color = p > 0 ? Palette.Accent : Palette.Wall;
+        }
+    }
+
+    public void FlashMove(int row)
+    {
+        flashRow = row;
+        flashRowUntil = Time.unscaledTime + 0.5f;
+        if (row >= 0 && row < moveTiles.Count)
+        {
+            foreach (var t in moveTiles[row]) t.color = Palette.Accent;
+            moveNames[row].color = Palette.Props;
+        }
+    }
+
+    /// <summary>A key tile (outline + face + arrow or letter) with no caption. Returns the face image for tinting.</summary>
+    static Image BuildKeyFace(RectTransform rt, FightKey key)
+    {
+        var outline = NewImage("Outline", rt, Palette.Shadow);
+        Stretch(outline.rectTransform, 0f);
+        var fill = NewImage("Fill", rt, Palette.Wall);
+        Stretch(fill.rectTransform, 9f);
+        bool isArrow = key == FightKey.Left || key == FightKey.Right || key == FightKey.Up || key == FightKey.Down;
+        if (isArrow)
+        {
+            var arrow = NewImage("Arrow", rt, Palette.Shadow);
+            arrow.sprite = UiSprites.Arrow();
+            Stretch(arrow.rectTransform, 22f);
+            float angle = key == FightKey.Left ? 90f : (key == FightKey.Down ? 180f : (key == FightKey.Right ? -90f : 0f));
+            arrow.rectTransform.localRotation = Quaternion.Euler(0f, 0f, angle);
+        }
+        else
+        {
+            var letter = Hud.MakeText("Letter", rt, new Vector2(0.5f, 0.5f), Vector2.zero, TextAlignmentOptions.Center, 90f);
+            letter.text = key == FightKey.Punch ? "Z" : (key == FightKey.Kick ? "X" : "C");
+            letter.outlineWidth = 0f;
+            letter.rectTransform.sizeDelta = new Vector2(130f, 130f);
+        }
+        return fill;
     }
 
     static void Stretch(RectTransform rt, float inset)
