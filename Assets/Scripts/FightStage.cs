@@ -441,7 +441,8 @@ public class FightStage : MonoBehaviour
     // ---- juggle state: the boss can be popped into the air and slammed back down ----
     float camY = 2.1f;
     float lunge;      // the clerk steps into each strike so fists and feet actually connect
-    bool flailing;
+    bool flailing, clerkTucked;
+    const bool clerkKicking = false;
     bool airborne, slamming;
     float bossY, bossVy, bossRoll, airTime;
     int airHits;
@@ -483,7 +484,9 @@ public class FightStage : MonoBehaviour
         if (!airborne || slamming) return;
         slamming = true;
         bossVy = -26f;
-        clerk.Move(FightKey.Down);
+        bossKnock = 0.1f;
+        lunge = 0.3f;
+        clerk.Kick();
         Sfx.Play(Sfx.Id.Dash, 1f, 0.6f);
     }
 
@@ -553,9 +556,24 @@ public class FightStage : MonoBehaviour
             }
         }
         var cp = clerkRoot.localPosition;
-        float wantY = airborne && !slamming ? bossY * 0.55f : 0f;
-        cp.y = Mathf.Lerp(cp.y, wantY, 10f * dt);
+        float wantY = airborne ? bossY * 0.55f : 0f;
+        cp.y = Mathf.Lerp(cp.y, wantY, 12f * dt);
         clerkRoot.localPosition = cp;
+
+        // the clerk leaps after a launched boss: knees tucked while floating, then dives with the slam
+        if (airborne && !slamming) bossKnock = Mathf.Max(bossKnock, 0.7f);
+        if (airborne && !slamming && cp.y > 0.3f)
+        {
+            clerkTucked = true;
+            clerk.FootL = Vector3.Lerp(clerk.FootL, new Vector3(-0.15f, 0.5f, 0.2f), 14f * dt);
+            if (!clerkKicking) clerk.FootR = Vector3.Lerp(clerk.FootR, new Vector3(0.15f, 0.38f, 0.45f), 14f * dt);
+        }
+        else if (clerkTucked && !airborne)
+        {
+            clerkTucked = false;
+            clerk.FootL = FighterRig.RestFootL;
+            clerk.FootR = FighterRig.RestFootR;
+        }
     }
 
     void Impact()
@@ -608,14 +626,12 @@ public class FightStage : MonoBehaviour
                 lunge = 0.4f;
                 clerk.Jab(rightHandNext);
                 rightHandNext = !rightHandNext;
-                Sfx.Play(Sfx.Id.Punch, 1f, 0.95f + 0.01f * Mathf.Min(combo, 30));
-                HitBoss(2, WeaponKind.None, 1f, FistWords, Palette.Accent);
+                StartCoroutine(DelayedHit(0.095f, Sfx.Id.Punch, 2, 1f, FistWords, Palette.Accent));
                 break;
             case FightKey.Kick:
                 lunge = 0.5f;
                 clerk.Kick();
-                Sfx.Play(Sfx.Id.Kick, 1f, 0.95f + 0.01f * Mathf.Min(combo, 30));
-                HitBoss(3, WeaponKind.None, 1.4f, KickWords, Palette.Props);
+                StartCoroutine(DelayedHit(0.13f, Sfx.Id.Kick, 3, 1.4f, KickWords, Palette.Props));
                 break;
             case FightKey.Weapon:
                 DoWeapon();
@@ -634,6 +650,16 @@ public class FightStage : MonoBehaviour
                 Sfx.Play(Sfx.Id.Dash, 0.8f, Random.Range(0.95f, 1.15f));
                 break;
         }
+    }
+
+    /// <summary>The blow lands when the fist/foot arrives, not when the key is pressed.</summary>
+    IEnumerator DelayedHit(float delay, Sfx.Id sfx, int dmg, float power, string[] words, Color spark)
+    {
+        float t = 0f;
+        while (t < delay) { t += Time.deltaTime; yield return null; }
+        if (!active || bossBody == null) yield break;
+        Sfx.Play(sfx, 1f, 0.95f + 0.01f * Mathf.Min(combo, 30));
+        HitBoss(dmg, WeaponKind.None, power, words, spark);
     }
 
     void DoWeapon()

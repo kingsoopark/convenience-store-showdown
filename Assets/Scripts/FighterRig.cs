@@ -53,7 +53,39 @@ public class FighterRig : MonoBehaviour
         rig.legL = bodyRoot.Find("LegL");
         rig.legR = bodyRoot.Find("LegR");
         rig.bobPhase = Random.value * 6.28f;
+
+        // Every limb becomes two capsules (upper + lower) so elbows and knees can bend.
+        rig.armLLow = rig.MakeLower(rig.armL, "ArmLLow");
+        rig.armRLow = rig.MakeLower(rig.armR, "ArmRLow");
+        rig.legLLow = rig.MakeLower(rig.legL, "LegLLow");
+        rig.legRLow = rig.MakeLower(rig.legR, "LegRLow");
         return rig;
+    }
+
+    Transform armLLow, armRLow, legLLow, legRLow;
+
+    Transform MakeLower(Transform upper, string name)
+    {
+        if (upper == null) return null;
+        var lower = Instantiate(upper.gameObject, upper.parent).transform;
+        lower.name = name;
+        return lower;
+    }
+
+    /// <summary>Two-bone limb: the middle joint (elbow/knee) bends toward <paramref name="pole"/> when the end is close to the start.</summary>
+    static void Limb2(Transform upper, Transform lower, Vector3 from, Vector3 to, float restHalf, Vector3 pole)
+    {
+        if (upper == null || lower == null) return;
+        Vector3 d = to - from;
+        float dist = Mathf.Max(d.magnitude, 0.001f);
+        Vector3 dir = d / dist;
+        float half = Mathf.Max(restHalf, dist * 0.5f);          // stretches instead of breaking when over-extended
+        float h = Mathf.Sqrt(Mathf.Max(0f, half * half - dist * dist * 0.25f));
+        Vector3 side = pole - dir * Vector3.Dot(pole, dir);
+        side = side.sqrMagnitude > 0.0001f ? side.normalized : Vector3.back;
+        Vector3 mid = from + dir * (dist * 0.5f) + side * h;
+        Limb(upper, from, mid);
+        Limb(lower, mid, to);
     }
 
     void LateUpdate()
@@ -64,10 +96,10 @@ public class FighterRig : MonoBehaviour
         body.localPosition = BodyOffset + new Vector3(0f, bob, 0f);
         body.localRotation = Quaternion.Euler(Pitch, Twist, Roll);
 
-        Limb(armL, ShoulderL, HandL);
-        Limb(armR, ShoulderR, HandR);
-        Limb(legL, HipL, FootL);
-        Limb(legR, HipR, FootR);
+        Limb2(armL, armLLow, ShoulderL, HandL, 0.34f, new Vector3(-0.5f, -0.5f, -0.7f));
+        Limb2(armR, armRLow, ShoulderR, HandR, 0.34f, new Vector3(0.5f, -0.5f, -0.7f));
+        Limb2(legL, legLLow, HipL, FootL, 0.3f, new Vector3(0f, 0.15f, 1f));
+        Limb2(legR, legRLow, HipR, FootR, 0.3f, new Vector3(0f, 0.15f, 1f));
         if (handLt != null) handLt.localPosition = HandL;
         if (handRt != null) handRt.localPosition = HandR;
 
@@ -123,11 +155,28 @@ public class FighterRig : MonoBehaviour
 
     IEnumerator JabRoutine(bool right)
     {
+        float s = right ? 1f : -1f;
         Vector3 rest = right ? RestHandR : RestHandL;
-        Vector3 peak = new Vector3(right ? 0.12f : -0.12f, 1.32f, 1.15f);
-        yield return Tween(v => { if (right) HandR = v; else HandL = v; }, right ? HandR : HandL, peak, 0.05f);
-        yield return new WaitForSeconds(0.04f);
-        yield return Tween(v => { if (right) HandR = v; else HandL = v; }, peak, rest, 0.12f);
+        Vector3 chamber = new Vector3(0.3f * s, 1.15f, 0.25f);       // fist pulled back to the ribs: the elbow folds
+        Vector3 peak = new Vector3(0.1f * s, 1.34f, 1.25f);
+        yield return Tween(v => { if (right) HandR = v; else HandL = v; }, right ? HandR : HandL, chamber, 0.05f);
+        yield return TweenSnap(v => { if (right) HandR = v; else HandL = v; }, chamber, peak, 0.045f);
+        yield return new WaitForSeconds(0.05f);
+        yield return Tween(v => { if (right) HandR = v; else HandL = v; }, peak, rest, 0.14f);
+    }
+
+    /// <summary>Ease-in tween: slow start, fast arrival. Gives strikes a whip-crack instead of a float.</summary>
+    IEnumerator TweenSnap(Setter set, Vector3 a, Vector3 b, float dur)
+    {
+        float t = 0f;
+        while (t < dur)
+        {
+            t += Time.deltaTime;
+            float k = Mathf.Clamp01(t / dur);
+            set(Vector3.Lerp(a, b, k * k));
+            yield return null;
+        }
+        set(b);
     }
 
     /// <summary>A high kick with the right leg.</summary>
@@ -139,10 +188,12 @@ public class FighterRig : MonoBehaviour
 
     IEnumerator KickRoutine()
     {
-        Vector3 peak = new Vector3(0.1f, 1.0f, 1.15f);
-        yield return Tween(v => FootR = v, FootR, peak, 0.07f);
-        yield return new WaitForSeconds(0.05f);
-        yield return Tween(v => FootR = v, peak, RestFootR, 0.15f);
+        Vector3 chamber = new Vector3(0.14f, 1.0f, 0.3f);           // knee up
+        Vector3 peak = new Vector3(0.1f, 1.05f, 1.3f);
+        yield return Tween(v => FootR = v, FootR, chamber, 0.08f);
+        yield return TweenSnap(v => FootR = v, chamber, peak, 0.05f);
+        yield return new WaitForSeconds(0.06f);
+        yield return Tween(v => FootR = v, peak, RestFootR, 0.16f);
     }
 
     /// <summary>Right hand raised high (for a wind-up) then driven forward-down (for a smash).</summary>
