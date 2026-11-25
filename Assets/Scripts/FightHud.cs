@@ -228,6 +228,17 @@ public class FightHud : MonoBehaviour
                 Stretch(arrow.rectTransform, 22f);
                 float angle = key == FightKey.Left ? 90f : (key == FightKey.Down ? 180f : (key == FightKey.Right ? -90f : 0f));
                 arrow.rectTransform.localRotation = Quaternion.Euler(0f, 0f, angle);
+                if (key == FightKey.Up || key == FightKey.Down)
+                {
+                    // launcher / slam: shrink the arrow to leave room for the move's name
+                    arrow.rectTransform.offsetMin = new Vector2(30f, 44f);
+                    arrow.rectTransform.offsetMax = new Vector2(-30f, -12f);
+                    var cap = Hud.MakeText("Caption", rt, new Vector2(0.5f, 0f), new Vector2(0f, 8f), TextAlignmentOptions.Bottom, 26f);
+                    cap.text = FightInput.Caption(key);
+                    cap.color = Palette.Shadow;
+                    cap.outlineWidth = 0f;
+                    cap.rectTransform.sizeDelta = new Vector2(120f, 34f);
+                }
             }
             else
             {

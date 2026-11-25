@@ -29,7 +29,7 @@ public class FightStage : MonoBehaviour
 
     const float StageX = 300f;               // far from the store so nothing overlaps
     const float TimeLimit = 28f;
-    const int BossMaxHp = 110;
+    const int BossMaxHp = 170;   // juggles and slams add damage, so the boss needs more health than before
     const float ComboDecay = 2.2f;
     const float BossBaseX = 0.65f;
     const float ClerkGap = 1.25f;
@@ -188,6 +188,10 @@ public class FightStage : MonoBehaviour
 
         bossKnock = 0f;
         dashOffset = 0f;
+        airborne = slamming = false;
+        bossY = bossVy = bossRoll = airTime = 0f;
+        airHits = 0;
+        camY = 2.1f;
         bossRoot.localPosition = new Vector3(BossBaseX, 0f, 0f);
         clerkRoot.localPosition = new Vector3(BossBaseX - ClerkGap, 0f, 0f);
         clerk.ResetPose();
@@ -211,14 +215,29 @@ public class FightStage : MonoBehaviour
     FightKey[] NextSequence(int index)
     {
         int len = index < 2 ? 2 : (index < 5 ? 3 : 4);
-        bool special = index % 3 == 2;   // every third combo ends with the store-item move
+        int kindOfSeq = index % 3;       // 0 plain, 1 juggle (launch ... slam), 2 store-item finisher
+        FightKey Hit() { return Random.value < 0.5f ? FightKey.Punch : FightKey.Kick; }
+
+        if (kindOfSeq == 1)
+        {
+            // launcher, air hits, then slam into the floor:  ↑ Z (X) ↓
+            len = Mathf.Max(3, len);
+            var j = new FightKey[len];
+            j[0] = FightKey.Up;
+            for (int i = 1; i < len - 1; i++) j[i] = Hit();
+            j[len - 1] = FightKey.Down;
+            return j;
+        }
+
+        bool special = kindOfSeq == 2;
         var seq = new FightKey[len];
         for (int i = 0; i < len - 1; i++)
         {
             bool arrow = len >= 3 && i == 0 && Random.value < 0.5f;
-            seq[i] = arrow ? Arrows[Random.Range(0, Arrows.Length)] : (Random.value < 0.5f ? FightKey.Punch : FightKey.Kick);
+            // the special's arrow is the launcher, so the weapon smash comes down on an airborne boss
+            seq[i] = arrow ? (special ? FightKey.Up : Arrows[Random.Range(0, Arrows.Length)]) : Hit();
         }
-        seq[len - 1] = special ? FightKey.Weapon : (Random.value < 0.5f ? FightKey.Punch : FightKey.Kick);
+        seq[len - 1] = special ? FightKey.Weapon : Hit();
         return seq;
     }
 
@@ -399,6 +418,8 @@ public class FightStage : MonoBehaviour
         cp.x = Mathf.Lerp(cp.x, wantX, 8f * dt);
         clerkRoot.localPosition = cp;
 
+        if (!launching) UpdateJuggle(dt);
+
         // camera follows the pair, with shake and an impact zoom
         float mid = (clerkRoot.localPosition.x + bossRoot.localPosition.x) * 0.5f;
         camX = Mathf.Lerp(camX, mid, 4f * dt);
@@ -408,12 +429,136 @@ public class FightStage : MonoBehaviour
             shakeLeft -= dt;
             shake = new Vector3(Random.Range(-1f, 1f), Random.Range(-1f, 1f), 0f) * shakeAmp * Mathf.Clamp01(shakeLeft / 0.2f);
         }
-        fightCam.transform.localPosition = new Vector3(camX + shake.x, 2.1f + shake.y, -7.8f);
+        camY = Mathf.Lerp(camY, 2.1f + bossY * 0.45f, 8f * dt);
+        fightCam.transform.localPosition = new Vector3(camX + shake.x, camY + shake.y, -7.8f);
         fovKick = Mathf.MoveTowards(fovKick, 0f, 30f * Time.unscaledDeltaTime);
         fightCam.fieldOfView = 32f - fovKick;
     }
 
     bool launching;
+
+    // ---- juggle state: the boss can be popped into the air and slammed back down ----
+    float camY = 2.1f;
+    bool airborne, slamming;
+    float bossY, bossVy, bossRoll, airTime;
+    int airHits;
+    const float Gravity = 15f;
+
+    void Launch()
+    {
+        clerk.Move(FightKey.Up);
+        clerk.Jab(true);
+        Sfx.Play(Sfx.Id.Kick, 1f, 0.8f);
+        if (airborne)
+        {
+            // already up: a re-launch just keeps them floating
+            if (airTime < 2.6f) bossVy = Mathf.Max(bossVy, 4.5f);
+            return;
+        }
+        airborne = true;
+        slamming = false;
+        airTime = 0f;
+        airHits = 0;
+        bossVy = 8.5f;
+        bossKnock = Mathf.Min(bossKnock + 0.15f, 1.2f);
+        bossHp -= 4;
+        hud.SetBossHp(Mathf.Max(0, bossHp) / (float)BossMaxHp);
+        points += 60;
+        hits++; combo++;
+        if (combo > bestCombo) bestCombo = combo;
+        lastAttack = Time.time;
+        hud.SetCombo(combo);
+        if (boss != null) boss.Flinch();
+        Shake(0.1f, 0.15f);
+        BurstPiece.Spawn(bossRoot.position + new Vector3(-0.2f, 0.4f, 0f), Palette.Accent, 14, 5f, 2.2f);
+        FloatingWord.Spawn("띄웠다!", bossRoot.position + new Vector3(0.3f, 1.6f, -0.5f), Palette.ShirtB, 0.7f, 2.6f);
+    }
+
+    void Slam()
+    {
+        if (!airborne || slamming) return;
+        slamming = true;
+        bossVy = -26f;
+        clerk.Move(FightKey.Down);
+        Sfx.Play(Sfx.Id.Dash, 1f, 0.6f);
+    }
+
+    void UpdateJuggle(float dt)
+    {
+        if (!airborne)
+        {
+            bossY = 0f;
+        }
+        else
+        {
+            airTime += dt;
+            bossVy -= Gravity * dt * (slamming ? 0.2f : 1f);
+            if (airTime > 2.6f && !slamming) bossVy -= 25f * dt;   // can't be juggled forever
+            bossY += bossVy * dt;
+            if (bossY > 2.3f) { bossY = 2.3f; bossVy = Mathf.Min(bossVy, 0f); }
+            if (bossY <= 0f)
+            {
+                bossY = 0f;
+                if (slamming)
+                {
+                    Impact();
+                }
+                else
+                {
+                    airborne = false;
+                    bossVy = 0f;
+                    Shake(0.08f, 0.12f);
+                    Sfx.Play(Sfx.Id.Dash, 0.9f, 0.7f);
+                    BurstPiece.Spawn(bossRoot.position + new Vector3(0f, 0.1f, 0f), Palette.Wall, 8, 3f, 1.4f);
+                }
+            }
+        }
+
+        // tilt: lying back while floating, flat on the slam, upright when standing
+        float wantRoll = !airborne ? 0f : (slamming ? -100f : -55f + Mathf.Clamp(bossVy, -4f, 4f) * 4f);
+        bossRoll = Mathf.Lerp(bossRoll, wantRoll, 12f * dt);
+        if (bossRoot != null && !launching)
+        {
+            var bp = bossRoot.localPosition;
+            bp.y = bossY;
+            bossRoot.localPosition = bp;
+            bossRoot.rotation = Quaternion.Euler(0f, 0f, bossRoll) * Quaternion.Euler(0f, -90f, 0f);
+        }
+        var cp = clerkRoot.localPosition;
+        float wantY = airborne && !slamming ? bossY * 0.55f : 0f;
+        cp.y = Mathf.Lerp(cp.y, wantY, 10f * dt);
+        clerkRoot.localPosition = cp;
+    }
+
+    void Impact()
+    {
+        // boss hits the floor hard: crater, shockwave, bounce
+        slamming = false;
+        bossHp -= 12;
+        hud.SetBossHp(Mathf.Max(0, bossHp) / (float)BossMaxHp);
+        points += 150 + airHits * 20;
+        combo += 2; hits += 2;
+        if (combo > bestCombo) bestCombo = combo;
+        lastAttack = Time.time;
+        hud.SetCombo(combo);
+
+        Vector3 p = bossRoot.position + new Vector3(0f, 0.15f, 0f);
+        BurstPiece.Spawn(p, Palette.Wall, 26, 8f, 2.4f);
+        BurstPiece.Spawn(p, Palette.Accent, 14, 6f, 2.2f);
+        Shake(0.35f, 0.4f);
+        fovKick = Mathf.Max(fovKick, 7f);
+        Sfx.Play(Sfx.Id.Crash, 1f, 0.8f);
+        Sfx.Play(Sfx.Id.Boom, 0.7f, 1.3f);
+        var expl = ExplosionController.Instance;
+        if (expl != null) expl.FlashNow(0.5f);
+        FloatingWord.Spawn("바닥 꽂기!!", p + new Vector3(0f, 1.7f, -0.5f), Palette.Props, 1.0f, 3.2f);
+        StartCoroutine(HitStop(0.08f));
+
+        // a small bounce, then it falls again
+        bossVy = 4.2f;
+        airTime = 2.7f;
+        if (boss != null) boss.Flinch();
+    }
 
     void Shake(float amplitude, float seconds)
     {
@@ -444,6 +589,13 @@ public class FightStage : MonoBehaviour
                 break;
             case FightKey.Weapon:
                 DoWeapon();
+                break;
+            case FightKey.Up:
+                Launch();
+                break;
+            case FightKey.Down:
+                if (airborne) Slam();
+                else clerk.Move(key);
                 break;
             default:
                 clerk.Move(key);
@@ -477,7 +629,9 @@ public class FightStage : MonoBehaviour
         FloatingWord.Spawn(ExplosionController.WeaponName(kind) + "!", clerkRoot.position + new Vector3(0f, 2.4f, -0.2f), Palette.Accent, 0.7f, 2.2f);
         yield return StartCoroutine(clerk.Smash(0.09f, 0.06f, () =>
         {
+            bool wasAir = airborne;
             HitBoss(8, kind, 2.6f, WordsFor(kind), SparkFor(kind));
+            if (wasAir) Slam();
             Sfx.Play(SfxFor(kind), 1f, 1f);
             Shake(0.12f, 0.2f);
             fovKick = Mathf.Max(fovKick, 3f);
@@ -500,7 +654,21 @@ public class FightStage : MonoBehaviour
         var sm = StoreManager.Instance;
         if (sm != null) sm.ReportCombo(combo);
 
-        bossKnock = Mathf.Min(bossKnock + 0.1f * power, 1.2f);
+        if (airborne && !slamming)
+        {
+            // juggle: every hit in the air keeps the boss floating (up to a limit)
+            airHits++;
+            if (airTime < 2.6f) bossVy = Mathf.Max(bossVy, 3.2f);
+            bossHp -= 1;
+            hud.SetBossHp(Mathf.Max(0, bossHp) / (float)BossMaxHp);
+            points += 15;
+            if (airHits % 3 == 0)
+                FloatingWord.Spawn("공중 " + airHits + "히트!", BossHitPoint() + new Vector3(0.2f, 0.9f, -0.5f), Palette.ShirtB, 0.7f, 2.4f);
+        }
+        else
+        {
+            bossKnock = Mathf.Min(bossKnock + 0.1f * power, 1.2f);
+        }
         if (boss != null) boss.Flinch();
         if (bossBody != null) StartCoroutine(Squash(bossBody));
 
@@ -575,6 +743,12 @@ public class FightStage : MonoBehaviour
         while (weaponBusy && wait < 0.6f) { wait += Time.unscaledDeltaTime; yield return null; }
 
         var expl = ExplosionController.Instance;
+        // stand the boss back up on the floor for the finishing blow
+        airborne = slamming = false;
+        bossY = bossVy = bossRoll = 0f;
+        bossRoot.localPosition = new Vector3(bossRoot.localPosition.x, 0f, 0f);
+        bossRoot.rotation = Quaternion.Euler(0f, -90f, 0f);
+        clerkRoot.localPosition = new Vector3(clerkRoot.localPosition.x, 0f, 0f);
         Time.timeScale = 0.3f;
         var w = weapons[matched];
         w.gameObject.SetActive(true);

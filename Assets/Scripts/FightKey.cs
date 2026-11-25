@@ -39,6 +39,8 @@ public static class FightInput
             case FightKey.Punch: return "펀치";
             case FightKey.Kick: return "킥";
             case FightKey.Weapon: return "무기";
+            case FightKey.Up: return "띄우기";
+            case FightKey.Down: return "꽂기";
             default: return "";
         }
     }
