@@ -566,6 +566,7 @@ public class FightStage : MonoBehaviour
 
     // ---- juggle state: the boss can be popped into the air and slammed back down ----
     float camY = 2.1f;
+    float lieBump;                   // little hop of a lying boss when he is hit
     float bossLunge;                 // the boss steps toward the clerk when he attacks
     bool bossDown;                   // lying on the floor after a knockdown
     float bossDownUntil, bossStunUntil;
@@ -680,7 +681,8 @@ public class FightStage : MonoBehaviour
             float pivot = Mathf.Clamp01(bossY / 0.9f);
             bp.y = bossY + pivot * (centre.y - (Quaternion.Euler(0f, 0f, bossRoll) * centre).y);
             // lying down: the body has thickness, so lift it by roughly its radius or half of it sinks into the floor
-            bp.y += LieHeight * Mathf.Abs(Mathf.Sin(bossRoll * Mathf.Deg2Rad)) * (1f - pivot);
+            lieBump = Mathf.MoveTowards(lieBump, 0f, 1.2f * dt);
+            bp.y += (LieHeight * Mathf.Abs(Mathf.Sin(bossRoll * Mathf.Deg2Rad)) + (bossDown ? lieBump : 0f)) * (1f - pivot);
             bossRoot.localPosition = bp;
             bossRoot.rotation = rot;
         }
@@ -768,8 +770,7 @@ public class FightStage : MonoBehaviour
         // he stays down on the floor for a moment, then gets back up (free hits while he's down)
         airborne = false;
         bossVy = 0f;
-        BossKnockdown(1.2f);
-        if (boss != null) boss.Flinch();
+        BossKnockdown(1.2f);   // (no Flinch here: its lean would tip the lying body into the floor)
     }
 
     void Shake(float amplitude, float seconds)
@@ -911,8 +912,16 @@ public class FightStage : MonoBehaviour
         {
             bossKnock = Mathf.Min(bossKnock + 0.1f * power, 1.2f);
         }
-        if (boss != null) boss.Flinch();
-        if (bossBody != null) StartCoroutine(Squash(bossBody));
+        if (bossDown)
+        {
+            // lying on the floor: no flinch lean or squash (they push the body into the floor); just a little bounce
+            lieBump = Mathf.Min(lieBump + 0.1f, 0.2f);
+        }
+        else
+        {
+            if (boss != null) boss.Flinch();
+            if (bossBody != null) StartCoroutine(Squash(bossBody));
+        }
 
         Vector3 hp = BossHitPoint();
         BurstPiece.Spawn(hp, spark, 5 + Mathf.RoundToInt(power * 3f) + Mathf.Min(combo / 6, 6), 4.5f, 2.2f);
