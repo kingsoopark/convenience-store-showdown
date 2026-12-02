@@ -191,6 +191,9 @@ public class FightStage : MonoBehaviour
         airborne = slamming = false;
         bossY = bossVy = bossRoll = airTime = 0f;
         airHits = 0;
+        bossLunge = 0f;
+        bossDown = false;
+        clerkRoot.rotation = Quaternion.Euler(0f, 90f, 0f);
         camY = 2.1f;
         bossRoot.localPosition = new Vector3(BossBaseX, 0f, 0f);
         clerkRoot.localPosition = new Vector3(BossBaseX - ClerkGap, 0f, 0f);
@@ -364,6 +367,12 @@ public class FightStage : MonoBehaviour
         combo = hits = bestCombo = points = weaponUse = 0;
         chainMoves.Clear();
         styleRank = 0;
+        bossAttacking = bossTelegraph = bossInterrupt = counterReady = false;
+        clerkDown = false;
+        clerkHp = 100f;
+        clerkRoll = 0f;
+        lastThird = 3;
+        dodgeUntil = clerkInvulUntil = bossStunUntil = 0f;
         lastAttack = -99f;
         weaponBusy = false;
         rightHandNext = true;
@@ -395,6 +404,7 @@ public class FightStage : MonoBehaviour
         simQueue.Clear();
         hud.ShowMoveList(ComboNames(), ComboKeys());
         hud.SetMoveProgress(MatchProgress());
+        nextBossAttack = Time.time + 3f;
 
         while (bossHp > 0 && fightTime < TimeLimit && !store.DayOver)
         {
@@ -403,6 +413,20 @@ public class FightStage : MonoBehaviour
             if (combo > 0 && Time.time - lastAttack > ComboDecay)
             {
                 BreakChain();
+            }
+
+            // the boss fights back now and then
+            if (!bossAttacking && Time.time >= nextBossAttack && CanBossAttack()) StartCoroutine(BossAttack());
+
+            // the clerk's health slowly comes back; when he is down he gets up after a moment
+            clerkHp = Mathf.Min(100f, clerkHp + 2.5f * Time.deltaTime);
+            hud.SetClerkHp(clerkHp / 100f);
+            if (clerkDown && Time.time >= clerkDownUntil)
+            {
+                clerkDown = false;
+                clerkInvulUntil = Time.time + 0.8f;   // a moment of safety while standing up
+                clerk.Flinch();
+                FloatingWord.Spawn("일어났다!", clerkRoot.position + new Vector3(0f, 2.4f, -0.3f), Palette.Staff, 0.6f, 2.4f);
             }
 
             // Tab opens/closes the combo list
@@ -414,6 +438,12 @@ public class FightStage : MonoBehaviour
             bool got = false;
             if (SimulateInput) got = SimNextKey(out key);
             else got = FightInput.TryGet(out key);
+
+            if (got && clerkDown)
+            {
+                clerkDownUntil -= 0.12f;   // mash any key to get up faster
+                got = false;
+            }
 
             if (got)
             {
@@ -536,9 +566,19 @@ public class FightStage : MonoBehaviour
 
     // ---- juggle state: the boss can be popped into the air and slammed back down ----
     float camY = 2.1f;
-    float bossLunge;                 // reserved for the boss's own attacks (steps toward the clerk)
+    float bossLunge;                 // the boss steps toward the clerk when he attacks
     bool bossDown;                   // lying on the floor after a knockdown
     float bossDownUntil, bossStunUntil;
+
+    // ---- the boss fights back (light retaliation) ----
+    bool bossAttacking, bossTelegraph, bossInterrupt, counterReady;
+    float nextBossAttack, dodgeUntil;
+    int lastThird = 3;
+    // the clerk can be knocked down (no game over: he always gets back up)
+    bool clerkDown;
+    float clerkDownUntil, clerkInvulUntil, clerkRoll;
+    float clerkHp = 100f;
+    const float ClerkHitDamage = 22f;
     float lunge;      // the clerk steps into each strike so fists and feet actually connect
     bool flailing, clerkTucked;
     bool airborne, slamming;
@@ -548,6 +588,7 @@ public class FightStage : MonoBehaviour
 
     void Launch()
     {
+        if (bossAttacking && bossTelegraph) bossInterrupt = true;   // a launcher cuts the wind-up short
         clerk.Move(FightKey.Up);
         clerk.Jab(true);
         lunge = 0.45f;
@@ -665,6 +706,10 @@ public class FightStage : MonoBehaviour
         cp.y = Mathf.Lerp(cp.y, wantY, 12f * dt);
         clerkRoot.localPosition = cp;
 
+        // knocked down: the clerk lies flat on his back, then pops back up
+        clerkRoll = Mathf.Lerp(clerkRoll, clerkDown ? 100f : 0f, 12f * dt);
+        clerkRoot.rotation = Quaternion.Euler(0f, 0f, clerkRoll) * Quaternion.Euler(0f, 90f, 0f);
+
         // the clerk leaps after a launched boss: knees tucked while floating, then dives with the slam
         if (airborne && !slamming) bossKnock = Mathf.Clamp(bossKnock, 0.3f, 0.35f);   // stays close enough that air kicks and punches connect
         if (airborne && !slamming && cp.y > 0.3f)
@@ -740,6 +785,8 @@ public class FightStage : MonoBehaviour
     void Perform(FightKey key)
     {
         chainMoves.Add((int)key);   // variety counts toward the style rank
+        // ducking, stepping back or hopping right as an attack lands dodges it
+        if (key == FightKey.Left || key == FightKey.Down || key == FightKey.Up) dodgeUntil = Time.time + 0.4f;
         switch (key)
         {
             case FightKey.Punch:
@@ -817,6 +864,22 @@ public class FightStage : MonoBehaviour
     {
         // a long, varied chain hits harder
         dmg = Mathf.Max(1, Mathf.RoundToInt(dmg * (1f + 0.12f * styleRank + 0.01f * Mathf.Min(combo, 30))));
+        if (bossDown) dmg = Mathf.RoundToInt(dmg * 1.5f);          // free hits while he lies on the floor
+
+        // a counter: he just whiffed an attack and is wide open
+        bool counter = counterReady && Time.time < bossStunUntil;
+        if (counter)
+        {
+            counterReady = false;
+            dmg *= 2;
+            points += 150;
+            FloatingWord.Spawn("반격 성공!", BossHitPoint() + new Vector3(0f, 1.2f, -0.5f), Palette.Props, 0.9f, 3.2f);
+            var ex = ExplosionController.Instance;
+            if (ex != null) ex.FlashNow(0.35f);
+            Sfx.Play(Sfx.Id.Star, 1f, 1.4f);
+            fovKick = Mathf.Max(fovKick, 5f);
+        }
+        if (bossAttacking && bossTelegraph && weapon != WeaponKind.None) bossInterrupt = true;   // a weapon strike cuts his wind-up short
         bossHp -= dmg;
         hud.SetBossHp(Mathf.Max(0, bossHp) / (float)BossMaxHp);
         combo++;
@@ -863,6 +926,119 @@ public class FightStage : MonoBehaviour
             FloatingWord.Spawn(combo + " 콤보!", hp + new Vector3(0f, 0.8f, -0.5f), Palette.Accent, 0.9f, 3f);
         }
         if (hits % 6 == 0) StartCoroutine(HitStop(0.04f));
+
+        // knocked flat when a counter lands, and each time a third of his health is gone
+        int third = Mathf.CeilToInt(Mathf.Max(0, bossHp) * 3f / BossMaxHp);
+        bool crossed = third < lastThird;
+        if (crossed) lastThird = third;
+        if ((counter || crossed) && bossHp > 0 && !airborne && !bossDown)
+        {
+            BossKnockdown(counter ? 0.9f : 1.1f);
+            FloatingWord.Spawn("다운!", hp + new Vector3(0f, 1.0f, -0.5f), Palette.Props, 0.8f, 3f);
+            Shake(0.2f, 0.25f);
+        }
+    }
+
+    // ------------------------------------------------------------------ the boss fights back
+    void TestPunch() { Perform(FightKey.Punch); }   // test hook, called with Invoke()
+
+    bool CanBossAttack()
+    {
+        return active && !airborne && !bossDown && !clerkDown && bossHp > 0
+               && Time.time >= clerkInvulUntil && Time.time >= bossStunUntil && bossBody != null;
+    }
+
+    /// <summary>
+    /// Wind-up (a visible tell, about half a second), then a lunging punch. Press ← / ↓ / ↑ just before it lands to dodge:
+    /// he whiffs and is open for a counter. A launch (↑ then hit) or a weapon blow during the wind-up cuts the attack off.
+    /// Getting hit knocks the clerk down for a moment and breaks the chain.
+    /// </summary>
+    IEnumerator BossAttack()
+    {
+        bossAttacking = true;
+        bossInterrupt = false;
+        bossTelegraph = true;
+        boss.Telegraph();
+        FloatingWord.Spawn("!", bossRoot.position + new Vector3(0f, 2.55f, -0.3f), Palette.Props, 0.65f, 4.2f);
+        Sfx.Play(Sfx.Id.Provoke, 0.9f, 1.3f);
+
+        float t = 0f;
+        while (t < 0.6f)
+        {
+            t += Time.deltaTime;
+            if (!active || airborne || bossDown || bossInterrupt) break;
+            yield return null;
+        }
+        bossTelegraph = false;
+
+        if (!active || airborne || bossDown || bossInterrupt)
+        {
+            // interrupted
+            if (active && bossBody != null)
+            {
+                boss.Pitch = 0f;
+                if (bossInterrupt) FloatingWord.Spawn("끊었다!", bossRoot.position + new Vector3(0f, 2.3f, -0.3f), Palette.Staff, 0.6f, 2.6f);
+            }
+            bossAttacking = false;
+            nextBossAttack = Time.time + Random.Range(2.5f, 3.5f);
+            yield break;
+        }
+
+        // the strike
+        boss.Pitch = 6f;
+        boss.Jab(true);
+        bossLunge = -0.75f;
+        Sfx.Play(Sfx.Id.Punch, 0.8f, 0.7f);
+        yield return new WaitForSeconds(0.1f);
+
+        if (active && !airborne && !bossDown)
+        {
+            bool dodged = Time.time < dodgeUntil || Time.time < clerkInvulUntil;
+            if (dodged)
+            {
+                // whiff: he overextends and is wide open
+                bossStunUntil = Time.time + 1.2f;
+                counterReady = true;
+                dashOffset = -0.45f;
+                FloatingWord.Spawn("빗나갔다! 지금!", bossRoot.position + new Vector3(-0.2f, 2.4f, -0.3f), Palette.Accent, 0.9f, 2.8f);
+                Sfx.Play(Sfx.Id.Dash, 1f, 1.4f);
+                boss.Pitch = 14f;
+            }
+            else
+            {
+                ClerkHit();
+            }
+        }
+
+        yield return new WaitForSeconds(0.5f);
+        if (bossBody != null) boss.Pitch = 0f;
+        bossAttacking = false;
+        nextBossAttack = Time.time + Random.Range(3f, 4.5f);
+    }
+
+    void ClerkHit()
+    {
+        clerkHp -= ClerkHitDamage;
+        BreakChain();
+        float down = 1.0f;
+        if (clerkHp <= 0f)
+        {
+            clerkHp = 55f;
+            down = 1.7f;   // a hard knockdown, but never a loss: he just takes longer to get up
+            FloatingWord.Spawn("정신 차려!", clerkRoot.position + new Vector3(0f, 2.7f, -0.3f), Palette.Wall, 0.9f, 2.8f);
+        }
+        clerkDown = true;
+        clerkDownUntil = Time.time + down;
+        dashOffset = -0.9f;
+        lunge = 0f;
+        clerk.Flinch();
+        Sfx.Play(Sfx.Id.Crash, 1f, 1.1f);
+        Shake(0.3f, 0.3f);
+        fovKick = Mathf.Max(fovKick, 4f);
+        var expl = ExplosionController.Instance;
+        if (expl != null) expl.FlashNow(0.3f);
+        BurstPiece.Spawn(clerkRoot.position + new Vector3(0f, 1.3f, 0f), Palette.Props, 14, 6f, 1.8f);
+        FloatingWord.Spawn("으악!", clerkRoot.position + new Vector3(-0.4f, 2.1f, -0.4f), Palette.Props, 0.7f, 3f);
     }
 
     void Flourish(string name, int len, int bonus)
@@ -922,6 +1098,9 @@ public class FightStage : MonoBehaviour
         bossY = bossVy = bossRoll = 0f;
         bossRoot.localPosition = new Vector3(bossRoot.localPosition.x, 0f, 0f);
         bossRoot.rotation = Quaternion.Euler(0f, -90f, 0f);
+        clerkDown = false;
+        clerkRoll = 0f;
+        clerkRoot.rotation = Quaternion.Euler(0f, 90f, 0f);
         clerkRoot.localPosition = new Vector3(clerkRoot.localPosition.x, 0f, 0f);
         Time.timeScale = 0.3f;
         var w = weapons[matched];

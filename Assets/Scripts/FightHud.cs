@@ -60,7 +60,7 @@ public class FightHud : MonoBehaviour
         brt.offsetMin = Vector2.zero; brt.offsetMax = Vector2.zero;
 
         // Clerk bar (left, always full: the imagined fighter cannot lose)
-        MakeBar(bars.transform, true, Palette.Staff, "알바", out var clerkFill, out var clerkName);
+        MakeBar(bars.transform, true, Palette.Staff, "알바", out clerkFillRt, out var clerkName);
         // Boss bar (right)
         MakeBar(bars.transform, false, Palette.Props, "진상", out bossFill, out bossNameText);
 
@@ -151,6 +151,7 @@ public class FightHud : MonoBehaviour
         SetStyle(-1, "", 0);
         bossNameText.text = bossName;
         SetBossHp(1f);
+        SetClerkHp(1f);
         SetCombo(0);
         ClearPrompt();
     }
@@ -160,6 +161,16 @@ public class FightHud : MonoBehaviour
         bars.SetActive(false);
         ClearPrompt();
         HideMoveList();
+    }
+
+    RectTransform clerkFillRt;
+
+    /// <summary>The clerk's bar drains toward the left edge when he takes a hit.</summary>
+    public void SetClerkHp(float fraction)
+    {
+        fraction = Mathf.Clamp01(fraction);
+        clerkFillRt.anchorMin = new Vector2(0f, 0f);
+        clerkFillRt.anchorMax = new Vector2(fraction, 1f);
     }
 
     public void SetBossHp(float fraction)

@@ -228,6 +228,14 @@ public class FighterRig : MonoBehaviour
         HeldEuler = itemEuler;
     }
 
+    /// <summary>A visible wind-up before a heavy attack: the fist goes back over the shoulder, the guard hand comes up, the body leans away.</summary>
+    public void Telegraph()
+    {
+        Run(ref coHandR, Tween(v => HandR = v, HandR, new Vector3(0.35f, 1.8f, -0.25f), 0.2f));
+        Run(ref coHandL, Tween(v => HandL = v, HandL, new Vector3(-0.3f, 1.35f, 0.35f), 0.2f));
+        Run(ref coBody, Tween(v => Pitch = v.x, new Vector3(Pitch, 0f, 0f), new Vector3(-16f, 0f, 0f), 0.2f));
+    }
+
     /// <summary>The target flinches: arms fly up, body snaps back.</summary>
     public void Flinch()
     {
