@@ -33,6 +33,15 @@ PC 브라우저(키보드 필요)에서 바로 실행됩니다. 처음 로딩에
 - **웹 빌드 후 처리**: WebGL을 압축 없이(`Compression Format: Disabled`) 빌드한 뒤, [`web/index.html`](web/index.html)을 빌드 폴더의 `index.html`로 덮어쓰면 창 크기에 맞는 페이지가 됩니다. 웹 버전은 `gh-pages` 브랜치에 올려 GitHub Pages로 서비스합니다.
 - 테스트용 실행 옵션(Windows): `-finalday`(최종일로 점프), `-reset`(저장 삭제), `-notitle`(타이틀 건너뛰기).
 
+## 다른 컴퓨터에서 이어서 작업하기
+1. **설치**: Git, Unity Hub, Unity **6000.3.12f1**(모듈: *Windows Build Support*, 웹 빌드도 하려면 *WebGL Build Support*).
+2. **내려받기**: `git clone https://github.com/kingsoopark/convenience-store-showdown.git`
+3. **열기**: Unity Hub → Add → 받은 폴더 선택 → 열기. 처음 열 때 `Library` 폴더를 새로 만들어서 몇 분 걸립니다(저장소에는 `Library`·`Builds`가 없어요).
+4. **작업 흐름**: 작업 전 `git pull`, 작업 후 `git add -A` → `git commit` → `git push`.
+5. 코인·날짜 같은 **게임 저장(PlayerPrefs)은 컴퓨터마다 따로**입니다. 설계 문서는 `docs/기획서.md`에 있어요.
+6. **웹 배포 갱신**: WebGL로 다시 빌드한 뒤 `web/index.html`로 `index.html`을 덮어쓰고, 빌드 결과(`Build/`, `TemplateData/`, `index.html`, 빈 `.nojekyll`)만 `gh-pages` 브랜치에 푸시하면 GitHub Pages가 자동으로 갱신됩니다.
+7. Claude Code로 이어서 작업한다면 저장소 폴더에서 실행하세요. 프로젝트 규칙은 [`CLAUDE.md`](CLAUDE.md)에 정리해 뒀습니다(이전 컴퓨터의 대화 기록은 따라오지 않아요).
+
 ## 기술 메모
 - Unity 6000.3.12f1, URP, 새 Input System, TextMeshPro. 장면과 캐릭터는 모두 코드로 만든 기본 도형입니다(`Assets/Scripts`).
 - 캐릭터 동작은 관절이 꺾이는 2단 사지 IK와 코루틴 기반 애니메이션으로, 효과음과 배경음악은 코드로 합성했습니다(임시 에셋).
