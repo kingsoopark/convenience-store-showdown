@@ -189,7 +189,9 @@ public class MenuScreen : MonoBehaviour
             AddButton("처음부터 다시 (저장 삭제)", y, () => { Progress.Reset(); Close(); ReloadScene(false); });
             y -= step;
         }
-        AddButton("종료", y, Quit);
+#if !UNITY_WEBGL
+        AddButton("종료", y, Quit);   // a web page can't quit; the browser tab is the exit
+#endif
 
         var hint = Text("Hint", new Vector2(0f, -470f), 32f, Palette.Wall, 1500f, 50f);
         hint.text = "방향키 위/아래로 고르고 Enter, 또는 마우스 클릭";
@@ -208,7 +210,9 @@ public class MenuScreen : MonoBehaviour
         AddSettingButtons(ref y, step);
         AddButton("타이틀로", y, () => { Close(); ReloadScene(true); });
         y -= step;
+#if !UNITY_WEBGL
         AddButton("종료", y, Quit);
+#endif
     }
 
     /// <summary>Music and full-screen switches (shared by the title and the pause menu).</summary>
