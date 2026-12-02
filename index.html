@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>편의점 참교육 | Convenience Store Showdown</title>
+    <meta name="description" content="편의점 알바생이 진상 손님을 상상 속 격투게임으로 참교육하는 코믹 액션 게임 (Unity WebGL 프로토타입)">
+    <link rel="shortcut icon" href="TemplateData/favicon.ico">
+    <style>
+      html, body { margin: 0; height: 100%; background: #1d2234; overflow: hidden; font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; color: #f2f0e8; }
+      #stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+      #unity-canvas { width: min(100vw, 177.78vh); height: min(56.25vw, 100vh); background: #232a3e; outline: none; display: block; }
+      #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #1d2234; z-index: 5; text-align: center; }
+      #loading h1 { margin: 0 0 8px; font-size: 44px; color: #ffd23f; letter-spacing: 2px; }
+      #loading p { margin: 6px 0; font-size: 18px; opacity: .85; }
+      #bar { width: min(420px, 70vw); height: 16px; background: #3a4260; border-radius: 8px; overflow: hidden; margin-top: 18px; }
+      #bar > div { height: 100%; width: 0; background: #ffd23f; transition: width .15s; }
+      #tools { position: fixed; top: 10px; right: 12px; z-index: 6; display: none; }
+      #tools button { background: rgba(29, 34, 52, .75); color: #f2f0e8; border: 1px solid #5a6384; border-radius: 6px; padding: 6px 12px; cursor: pointer; font-size: 14px; }
+      #tools button:hover { background: rgba(60, 70, 105, .9); }
+      #mobile { display: none; }
+    </style>
+  </head>
+  <body>
+    <div id="stage"><canvas id="unity-canvas" tabindex="1"></canvas></div>
+
+    <div id="loading">
+      <h1>편의점 참교육</h1>
+      <p>알바생의 상상 속 격투!</p>
+      <div id="bar"><div id="barfill"></div></div>
+      <p id="pct">불러오는 중... 0%</p>
+      <p style="font-size:14px;opacity:.6">처음에는 몇 초 걸려요 (약 65MB). PC의 키보드로 플레이하세요.</p>
+      <p id="mobile" style="color:#ef6c4d">이 게임은 키보드가 필요해요. PC에서 열어 주세요.</p>
+    </div>
+
+    <div id="tools"><button id="fs">전체 화면</button></div>
+
+    <script>
+      var canvas = document.querySelector("#unity-canvas");
+      if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) document.querySelector("#mobile").style.display = "block";
+
+      var buildUrl = "Build";
+      var config = {
+        arguments: [],
+        dataUrl: buildUrl + "/WebGL.data",
+        frameworkUrl: buildUrl + "/WebGL.framework.js",
+        codeUrl: buildUrl + "/WebGL.wasm",
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: "Solo Dev",
+        productName: "Convenience Store Showdown",
+        productVersion: "0.1.0",
+        showBanner: function (msg, type) { if (type === "error") document.querySelector("#pct").textContent = msg; }
+      };
+
+      var script = document.createElement("script");
+      script.src = buildUrl + "/WebGL.loader.js";
+      script.onload = function () {
+        createUnityInstance(canvas, config, function (progress) {
+          document.querySelector("#barfill").style.width = (100 * progress) + "%";
+          document.querySelector("#pct").textContent = "불러오는 중... " + Math.round(100 * progress) + "%";
+        }).then(function (unityInstance) {
+          document.querySelector("#loading").style.display = "none";
+          document.querySelector("#tools").style.display = "block";
+          document.querySelector("#fs").onclick = function () { unityInstance.SetFullscreen(1); canvas.focus(); };
+          canvas.focus();
+          // keep keyboard focus on the game when the player clicks around the page
+          window.addEventListener("click", function () { canvas.focus(); });
+        }).catch(function (message) { document.querySelector("#pct").textContent = "오류: " + message; });
+      };
+      document.body.appendChild(script);
+    </script>
+  </body>
+</html>
