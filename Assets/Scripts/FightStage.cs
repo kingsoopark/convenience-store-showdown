@@ -28,8 +28,9 @@ public class FightStage : MonoBehaviour
     public float SimMistakeChance = 0.08f;
 
     const float StageX = 300f;               // far from the store so nothing overlaps
-    const float TimeLimit = 28f;
-    const int BossMaxHp = 230;   // juggles, slams and a high style rank all add damage, so the boss needs plenty of health
+    float timeLimit = 28f;                // set per fight (the final boss gets longer)
+    int maxHp = 230;   // juggles, slams and a high style rank all add damage, so the boss needs plenty of health
+    float attackScale = 1f;               // the final boss attacks more often
     const float ComboDecay = 2.2f;
     const float BossBaseX = 0.65f;
     const float ClerkGap = 1.25f;
@@ -185,6 +186,7 @@ public class FightStage : MonoBehaviour
         bossBody = CharacterBuilder.Build(bossRoot, Palette.RandomShirt(), Palette.RandomSkin(), kind);
         boss = FighterRig.Attach(bossBody);
         boss.Pitch = 0f;
+        bossBaseScale = bossBody.localScale.x;
 
         bossKnock = 0f;
         dashOffset = 0f;
@@ -211,6 +213,7 @@ public class FightStage : MonoBehaviour
             case CustomerKind.Beggar: return "구걸 빌런";
             case CustomerKind.Drunk: return "술 취한 진상";
             case CustomerKind.NewBill: return "신권 빌런";
+            case CustomerKind.King: return "진상 대마왕";
             default: return "반말 갑질";
         }
     }
@@ -363,7 +366,12 @@ public class FightStage : MonoBehaviour
         PrepareBoss(kind);
 
         // Reset state
-        bossHp = BossMaxHp;
+        // the final boss is a long fight against a big opponent; everyone else is as before
+        bool finalBoss = kind == CustomerKind.King;
+        maxHp = finalBoss ? 560 : 230;
+        timeLimit = finalBoss ? 75f : 28f;
+        attackScale = finalBoss ? 0.65f : 1f;
+        bossHp = maxHp;
         combo = hits = bestCombo = points = weaponUse = 0;
         chainMoves.Clear();
         styleRank = 0;
@@ -404,9 +412,9 @@ public class FightStage : MonoBehaviour
         simQueue.Clear();
         hud.ShowMoveList(ComboNames(), ComboKeys());
         hud.SetMoveProgress(MatchProgress());
-        nextBossAttack = Time.time + 3f;
+        nextBossAttack = Time.time + 3f * attackScale;
 
-        while (bossHp > 0 && fightTime < TimeLimit && !store.DayOver)
+        while (bossHp > 0 && fightTime < timeLimit && !store.DayOver)
         {
             fightTime += Time.deltaTime;
 
@@ -474,7 +482,7 @@ public class FightStage : MonoBehaviour
         if (cleared)
         {
             yield return KoSequence(kind, matched);
-            koBonus = 500 + 300 + Mathf.RoundToInt(Mathf.Max(0f, TimeLimit - fightTime) * 10f);
+            koBonus = 500 + 300 + Mathf.RoundToInt(Mathf.Max(0f, timeLimit - fightTime) * 10f);
         }
         else if (!store.DayOver)
         {
@@ -566,6 +574,7 @@ public class FightStage : MonoBehaviour
 
     // ---- juggle state: the boss can be popped into the air and slammed back down ----
     float camY = 2.1f;
+    float bossBaseScale = 1f;
     float lieBump;                   // little hop of a lying boss when he is hit
     float bossLunge;                 // the boss steps toward the clerk when he attacks
     bool bossDown;                   // lying on the floor after a knockdown
@@ -579,7 +588,6 @@ public class FightStage : MonoBehaviour
     bool clerkDown;
     float clerkDownUntil, clerkInvulUntil, clerkRoll;
     float clerkHp = 100f;
-    const float ClerkHitDamage = 22f;
     float lunge;      // the clerk steps into each strike so fists and feet actually connect
     bool flailing, clerkTucked;
     bool airborne, slamming;
@@ -607,8 +615,8 @@ public class FightStage : MonoBehaviour
         airHits = 0;
         bossVy = 8.5f;
         bossKnock = Mathf.Min(bossKnock + 0.15f, 1.2f);
-        bossHp -= 4;
-        hud.SetBossHp(Mathf.Max(0, bossHp) / (float)BossMaxHp);
+        bossHp -= Up(4);
+        hud.SetBossHp(Mathf.Max(0, bossHp) / (float)maxHp);
         points += 60;
         hits++; combo++;
         if (combo > bestCombo) bestCombo = combo;
@@ -746,8 +754,8 @@ public class FightStage : MonoBehaviour
     {
         // boss hits the floor hard: crater, shockwave, bounce
         slamming = false;
-        bossHp -= 12;
-        hud.SetBossHp(Mathf.Max(0, bossHp) / (float)BossMaxHp);
+        bossHp -= Up(12);
+        hud.SetBossHp(Mathf.Max(0, bossHp) / (float)maxHp);
         points += 150 + airHits * 20;
         combo += 2; hits += 2;
         if (combo > bestCombo) bestCombo = combo;
@@ -791,7 +799,7 @@ public class FightStage : MonoBehaviour
     {
         chainMoves.Add((int)key);   // variety counts toward the style rank
         // ducking, stepping back or hopping right as an attack lands dodges it
-        if (key == FightKey.Left || key == FightKey.Down || key == FightKey.Up) dodgeUntil = Time.time + 0.4f;
+        if (key == FightKey.Left || key == FightKey.Down || key == FightKey.Up) dodgeUntil = Time.time + Progress.DodgeWindow;
         switch (key)
         {
             case FightKey.Punch:
@@ -868,7 +876,7 @@ public class FightStage : MonoBehaviour
     void HitBoss(int dmg, WeaponKind weapon, float power, string[] words, Color spark)
     {
         // a long, varied chain hits harder
-        dmg = Mathf.Max(1, Mathf.RoundToInt(dmg * (1f + 0.12f * styleRank + 0.01f * Mathf.Min(combo, 30))));
+        dmg = Mathf.Max(1, Mathf.RoundToInt(dmg * Progress.DamageScale * (1f + 0.12f * styleRank + 0.01f * Mathf.Min(combo, 30))));
         if (bossDown) dmg = Mathf.RoundToInt(dmg * 1.5f);          // free hits while he lies on the floor
 
         // a counter: he just whiffed an attack and is wide open
@@ -886,7 +894,7 @@ public class FightStage : MonoBehaviour
         }
         if (bossAttacking && bossTelegraph && weapon != WeaponKind.None) bossInterrupt = true;   // a weapon strike cuts his wind-up short
         bossHp -= dmg;
-        hud.SetBossHp(Mathf.Max(0, bossHp) / (float)BossMaxHp);
+        hud.SetBossHp(Mathf.Max(0, bossHp) / (float)maxHp);
         combo++;
         hits++;
         if (combo > bestCombo) bestCombo = combo;
@@ -903,7 +911,7 @@ public class FightStage : MonoBehaviour
             airHits++;
             if (airTime < 2.6f) bossVy = Mathf.Max(bossVy, 3.2f);
             bossHp -= 1;
-            hud.SetBossHp(Mathf.Max(0, bossHp) / (float)BossMaxHp);
+            hud.SetBossHp(Mathf.Max(0, bossHp) / (float)maxHp);
             points += 15;
             if (airHits % 3 == 0)
                 FloatingWord.Spawn("공중 " + airHits + "히트!", BossHitPoint() + new Vector3(0.2f, 0.9f, -0.5f), Palette.ShirtB, 0.7f, 2.4f);
@@ -941,7 +949,7 @@ public class FightStage : MonoBehaviour
         if (hits % 6 == 0) StartCoroutine(HitStop(0.04f));
 
         // knocked flat when a counter lands, and each time a third of his health is gone
-        int third = Mathf.CeilToInt(Mathf.Max(0, bossHp) * 3f / BossMaxHp);
+        int third = Mathf.CeilToInt(Mathf.Max(0, bossHp) * 3f / maxHp);
         bool crossed = third < lastThird;
         if (crossed) lastThird = third;
         if ((counter || crossed) && bossHp > 0 && !airborne && !bossDown)
@@ -954,6 +962,8 @@ public class FightStage : MonoBehaviour
 
     // ------------------------------------------------------------------ the boss fights back
     void TestPunch() { Perform(FightKey.Punch); }   // test hook, called with Invoke()
+
+    static int Up(int damage) { return Mathf.RoundToInt(damage * Progress.DamageScale); }   // shop: weapon upgrade
 
     bool CanBossAttack()
     {
@@ -993,7 +1003,7 @@ public class FightStage : MonoBehaviour
                 if (bossInterrupt) FloatingWord.Spawn("끊었다!", bossRoot.position + new Vector3(0f, 2.3f, -0.3f), Palette.Staff, 0.6f, 2.6f);
             }
             bossAttacking = false;
-            nextBossAttack = Time.time + Random.Range(2.5f, 3.5f);
+            nextBossAttack = Time.time + Random.Range(2.5f, 3.5f) * attackScale;
             yield break;
         }
 
@@ -1026,14 +1036,14 @@ public class FightStage : MonoBehaviour
         yield return new WaitForSeconds(0.5f);
         if (bossBody != null) boss.Pitch = 0f;
         bossAttacking = false;
-        nextBossAttack = Time.time + Random.Range(3f, 4.5f);
+        nextBossAttack = Time.time + Random.Range(3f, 4.5f) * attackScale;
     }
 
     void ClerkHit()
     {
-        clerkHp -= ClerkHitDamage;
+        clerkHp -= Progress.EnemyDamage;
         BreakChain();
-        float down = 1.0f;
+        float down = Progress.KnockdownSeconds;
         if (clerkHp <= 0f)
         {
             clerkHp = 55f;
@@ -1056,8 +1066,8 @@ public class FightStage : MonoBehaviour
 
     void Flourish(string name, int len, int bonus)
     {
-        bossHp -= bonus;
-        hud.SetBossHp(Mathf.Max(0, bossHp) / (float)BossMaxHp);
+        bossHp -= Up(bonus);
+        hud.SetBossHp(Mathf.Max(0, bossHp) / (float)maxHp);
         points += 40 * len;
         bossKnock = Mathf.Min(bossKnock + 0.5f, 1.2f);
         Shake(0.14f, 0.25f);
@@ -1075,14 +1085,15 @@ public class FightStage : MonoBehaviour
         // quick squash-and-stretch on the boss's body
         float t = 0f;
         const float dur = 0.12f;
+        float baseSize = body != null ? bossBaseScale : 1f;   // the final boss is bigger than everybody else
         while (t < dur && body != null)
         {
             t += Time.deltaTime;
             float k = 1f - Mathf.Clamp01(t / dur);
-            body.localScale = new Vector3(1f + 0.1f * k, 1f - 0.1f * k, 1f + 0.1f * k);
+            body.localScale = new Vector3(1f + 0.1f * k, 1f - 0.1f * k, 1f + 0.1f * k) * baseSize;
             yield return null;
         }
-        if (body != null) body.localScale = Vector3.one;
+        if (body != null) body.localScale = Vector3.one * baseSize;
     }
 
     IEnumerator HitStop(float seconds)

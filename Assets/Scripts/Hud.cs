@@ -159,7 +159,7 @@ public class Hud : MonoBehaviour
 
         int minutes = (int)(m.TimeLeft / 60f);
         int seconds = (int)(m.TimeLeft % 60f);
-        dayText.text = StoreManager.DayNumber + "일차";
+        dayText.text = m.FinalMode ? "최종일" : StoreManager.DayNumber + "일차";
         taskText.text = m.DayOver ? ""
             : (m.ChangePhase ? "빳빳한 신권을 골라 주세요!" : (IdleTasks.Instance != null ? IdleTasks.Instance.Hint : ""));
         hintText.text = m.DayOver ? "" : "방향키 + Z X C";
@@ -182,7 +182,7 @@ public class Hud : MonoBehaviour
             fillImage.color = Palette.Props;
             barLabel.text = gauge.Label;
         }
-        timeText.text = minutes + ":" + seconds.ToString("00");
+        timeText.text = m.FinalMode ? "최종전!" : minutes + ":" + seconds.ToString("00");
         scoreText.text = "점수 " + m.Score;
         comboText.text = ""; // the big combo counter is shown in the middle of the screen
         messageText.text = ""; // the results screen takes over at day end

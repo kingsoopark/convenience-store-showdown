@@ -28,11 +28,7 @@ public class ClickInput : MonoBehaviour
         if (mouse.leftButton.wasPressedThisFrame)
         {
             var store = StoreManager.Instance;
-            if (store != null && store.DayOver)
-            {
-                store.Restart();
-                return;
-            }
+            if (store != null && store.DayOver) return;   // the results / shop / ending screens handle clicks themselves
 
             hasLastScrub = false;
             if (Physics.Raycast(ray, out var hit, 30f))

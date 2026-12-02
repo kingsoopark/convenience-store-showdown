@@ -60,6 +60,7 @@ public static class TauntAct
             case CustomerKind.Beggar: yield return Beggar(rig, line); break;
             case CustomerKind.Drunk: yield return Drunk(rig, line); break;
             case CustomerKind.NewBill: yield return NewBill(rig, line); break;
+            case CustomerKind.King: yield return King(rig, line); break;
             default: yield return Gapjil(rig, line); break;
         }
     }
@@ -216,6 +217,27 @@ public static class TauntAct
             yield return Pose(r, RestL, new Vector3(0.45f, 1.1f, 0.4f), 2f, -10f, 14f, new Vector3(-0.06f, 0f, 0f), 0.25f);
         }
         yield return Wait(0.15f);
+    }
+
+    // ---- 진상 대마왕: arms wide, a booming laugh, then both fists crash onto the counter -----------------------
+    static IEnumerator King(FighterRig r, string line)
+    {
+        Vector3 up = new Vector3(0.7f, 2.1f, 0.1f), upL = new Vector3(-0.7f, 2.1f, 0.1f);
+        yield return Pose(r, upL, up, -14f, 0f, 0f, new Vector3(0f, 0.05f, 0f), 0.35f);
+        Sfx.Play(Sfx.Id.Finisher, 0.9f, 0.6f);
+        Word("으하하하!", Head(r) + Vector3.up * 0.7f, Palette.Props, 3.4f);
+        yield return Wait(0.35f);
+        for (int i = 0; i < 2; i++)
+        {
+            yield return Pose(r, new Vector3(-0.35f, 0.95f, 0.95f), new Vector3(0.35f, 0.95f, 0.95f), 18f, 0f, 0f, new Vector3(0f, -0.06f, 0.1f), 0.08f);
+            Sfx.Play(Sfx.Id.Crash, 1f, 0.7f);
+            if (ViewController.Instance != null) ViewController.Instance.Shake(3.2f, 0.35f);
+            BurstPiece.Spawn(r.Body.TransformPoint(new Vector3(0f, 0.95f, 0.95f)), Palette.Accent, 14, 5f, 1.8f);
+            if (i == 0) Word("쿠웅!", r.Body.TransformPoint(new Vector3(0f, 1.6f, 0.9f)), Palette.Props, 3.4f);
+            yield return Wait(0.25f);
+            if (i == 0) yield return Pose(r, upL, up, -14f, 0f, 0f, new Vector3(0f, 0.05f, 0f), 0.22f);
+        }
+        yield return Wait(0.25f);
     }
 
     // ---- 신권 빌런: flaps a crisp note, shakes a finger at wrinkled ones ---------------------------------------

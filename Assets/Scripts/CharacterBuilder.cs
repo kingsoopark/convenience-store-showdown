@@ -18,6 +18,7 @@ public static class CharacterBuilder
             case CustomerKind.Beggar: shirt = Palette.Shelf; break;     // worn gray rags
             case CustomerKind.Drunk: shirt = Palette.Counter; break;    // rumpled navy shirt
             case CustomerKind.NewBill: shirt = Palette.ShirtB; break;   // crisp sky-blue dress shirt
+            case CustomerKind.King: shirt = Palette.Accent; break;      // a gold suit
         }
 
         var root = new GameObject("Body").transform;
@@ -68,9 +69,33 @@ public static class CharacterBuilder
             case CustomerKind.NewBill:
                 AddNewBill(root);
                 break;
+            case CustomerKind.King:
+                AddKing(root);
+                root.localScale = Vector3.one * 1.18f;   // bigger than everyone else
+                break;
         }
 
         return root;
+    }
+
+    // The Grand Master of Rude Customers: a crown, a red cape, a scowl and a gold suit
+    static void AddKing(Transform root)
+    {
+        Prim.Make(PrimitiveType.Cylinder, root, "CrownBase", Palette.Accent, new Vector3(0f, 2.0f, 0f), new Vector3(0.42f, 0.07f, 0.42f));
+        for (int i = 0; i < 5; i++)
+        {
+            float a = i * 72f * Mathf.Deg2Rad;
+            Prim.Make(PrimitiveType.Cube, root, "CrownSpike", Palette.Accent,
+                new Vector3(Mathf.Sin(a) * 0.19f, 2.14f, Mathf.Cos(a) * 0.19f), new Vector3(0.07f, 0.18f, 0.07f));
+        }
+        Prim.Make(PrimitiveType.Sphere, root, "CrownJewel", Palette.Props, new Vector3(0f, 2.05f, 0.21f), Vector3.one * 0.07f);
+        Prim.Make(PrimitiveType.Cube, root, "Cape", Palette.Props, new Vector3(0f, 0.95f, -0.3f), new Vector3(0.95f, 1.25f, 0.05f));
+        Prim.Make(PrimitiveType.Cube, root, "CapeCollar", Palette.Wall, new Vector3(0f, 1.55f, -0.2f), new Vector3(0.7f, 0.12f, 0.12f));
+        Prim.Make(PrimitiveType.Cube, root, "Sash", Palette.Props, new Vector3(0f, 1.05f, 0.22f), new Vector3(0.5f, 0.1f, 0.03f));
+        var browL = Prim.Make(PrimitiveType.Cube, root, "BrowL", Palette.Shadow, new Vector3(-0.1f, 1.86f, 0.235f), new Vector3(0.18f, 0.045f, 0.03f));
+        browL.transform.localRotation = Quaternion.Euler(0f, 0f, -28f);
+        var browR = Prim.Make(PrimitiveType.Cube, root, "BrowR", Palette.Shadow, new Vector3(0.1f, 1.86f, 0.235f), new Vector3(0.18f, 0.045f, 0.03f));
+        browR.transform.localRotation = Quaternion.Euler(0f, 0f, 28f);
     }
 
     /// <summary>The clerk as an imagined fighter: green cap with a red headband tail, apron, and a determined glare.</summary>

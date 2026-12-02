@@ -17,8 +17,11 @@ public class StoreBootstrap : MonoBehaviour
         var pay = BuildCounter();
         BuildBackShelf();
 
+        BuildDecor();
+
         Sfx.StartAmbient();
         gameObject.AddComponent<ResultsScreen>();
+        gameObject.AddComponent<EndingScreen>();
         gameObject.AddComponent<MentalGauge>();
         gameObject.AddComponent<ExplosionController>();
         ViewController.AllowTurn = false; // brawl mode: no chores, so no turning around
@@ -149,6 +152,63 @@ public class StoreBootstrap : MonoBehaviour
         light.intensity = 2.5f;
         light.range = 8f;
         light.shadows = LightShadows.None;
+    }
+
+    // Things bought in the coin shop: a neon sign, a plant and a lucky cat.
+    void BuildDecor()
+    {
+        Progress.EnsureLoaded();
+
+        if (Progress.Owns(Progress.Item.Neon))
+        {
+            Box("NeonFrame", Palette.Shadow, new Vector3(0f, 3.55f, 7.08f), new Vector3(3.6f, 0.85f, 0.06f));
+            Box("NeonGlow", Palette.Props, new Vector3(0f, 3.55f, 7.03f), new Vector3(3.45f, 0.7f, 0.04f));
+            var textGo = new GameObject("NeonText");
+            textGo.transform.SetParent(env, false);
+            textGo.transform.position = new Vector3(0f, 3.55f, 6.97f);
+            var tmp = textGo.AddComponent<TMPro.TextMeshPro>();
+            tmp.text = "24시 참교육";
+            tmp.fontSize = 4.2f;
+            tmp.fontStyle = TMPro.FontStyles.Bold;
+            tmp.alignment = TMPro.TextAlignmentOptions.Center;
+            tmp.color = Palette.Wall;
+            tmp.rectTransform.sizeDelta = new Vector2(3.4f, 0.7f);
+            var glow = new GameObject("NeonLight");
+            glow.transform.SetParent(env, false);
+            glow.transform.position = new Vector3(0f, 3.3f, 6.2f);
+            var l = glow.AddComponent<Light>();
+            l.type = LightType.Point; l.color = Palette.Props; l.intensity = 1.6f; l.range = 5f; l.shadows = LightShadows.None;
+        }
+
+        if (Progress.Owns(Progress.Item.Plant))
+        {
+            Prim.Make(PrimitiveType.Cylinder, env, "PlantPot", Palette.Props, new Vector3(3.05f, 1.17f, 1.7f), new Vector3(0.32f, 0.1f, 0.32f));
+            Prim.Make(PrimitiveType.Sphere, env, "PlantLeaf", Palette.Staff, new Vector3(3.05f, 1.45f, 1.7f), new Vector3(0.5f, 0.42f, 0.5f));
+            Prim.Make(PrimitiveType.Sphere, env, "PlantLeaf", Palette.Staff, new Vector3(2.9f, 1.62f, 1.66f), new Vector3(0.3f, 0.3f, 0.3f));
+            Prim.Make(PrimitiveType.Sphere, env, "PlantLeaf", Palette.Staff, new Vector3(3.2f, 1.58f, 1.74f), new Vector3(0.28f, 0.28f, 0.28f));
+        }
+
+        if (Progress.Owns(Progress.Item.Cat))
+        {
+            Vector3 p = new Vector3(-0.9f, 1.07f, 1.7f);
+            Prim.Make(PrimitiveType.Sphere, env, "CatBody", Palette.Wall, p + new Vector3(0f, 0.16f, 0f), new Vector3(0.3f, 0.32f, 0.26f));
+            Prim.Make(PrimitiveType.Sphere, env, "CatHead", Palette.Wall, p + new Vector3(0f, 0.4f, -0.02f), new Vector3(0.26f, 0.22f, 0.22f));
+            var earL = Box("CatEarL", Palette.Wall, p + new Vector3(-0.09f, 0.54f, -0.02f), new Vector3(0.07f, 0.1f, 0.05f));
+            earL.transform.localRotation = Quaternion.Euler(0f, 0f, 12f);
+            var earR = Box("CatEarR", Palette.Wall, p + new Vector3(0.09f, 0.54f, -0.02f), new Vector3(0.07f, 0.1f, 0.05f));
+            earR.transform.localRotation = Quaternion.Euler(0f, 0f, -12f);
+            Prim.Make(PrimitiveType.Sphere, env, "CatEyeL", Palette.Shadow, p + new Vector3(-0.055f, 0.42f, -0.12f), new Vector3(0.035f, 0.035f, 0.02f));
+            Prim.Make(PrimitiveType.Sphere, env, "CatEyeR", Palette.Shadow, p + new Vector3(0.055f, 0.42f, -0.12f), new Vector3(0.035f, 0.035f, 0.02f));
+            Prim.Make(PrimitiveType.Sphere, env, "CatBell", Palette.Accent, p + new Vector3(0f, 0.27f, -0.12f), Vector3.one * 0.07f);
+            Prim.Make(PrimitiveType.Sphere, env, "CatNose", Palette.Props, p + new Vector3(0f, 0.38f, -0.125f), Vector3.one * 0.03f);
+
+            // the waving paw
+            var pivot = new GameObject("CatPaw").transform;
+            pivot.SetParent(env, false);
+            pivot.position = p + new Vector3(0.16f, 0.24f, -0.05f);
+            Prim.Make(PrimitiveType.Capsule, pivot, "Paw", Palette.Wall, new Vector3(0.03f, 0.1f, 0f), new Vector3(0.09f, 0.11f, 0.09f));
+            pivot.gameObject.AddComponent<CatWave>();
+        }
     }
 
     PayButton BuildCounter()

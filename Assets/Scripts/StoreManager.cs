@@ -31,8 +31,23 @@ public class StoreManager : MonoBehaviour
     public bool Exploding { get; private set; }
 
     // Run-wide progress (kept across restarts while the game is open)
-    public static int DayNumber = 1;
-    public static int TotalCoins;
+    // (saved between sessions in Progress)
+    public static int DayNumber
+    {
+        get { Progress.EnsureLoaded(); return Progress.Day; }
+        set { Progress.EnsureLoaded(); Progress.Day = value; Progress.Save(); }
+    }
+    public static int TotalCoins
+    {
+        get { Progress.EnsureLoaded(); return Progress.Coins; }
+        set { Progress.EnsureLoaded(); Progress.Coins = value; Progress.Save(); }
+    }
+
+    // The last day is a single fight against the Grand Master of Rude Customers.
+    public bool FinalMode { get; private set; }
+    public bool FinalWon { get; private set; }
+    public bool FinalFailed { get; private set; }
+    bool kingSpawned;
 
     // End-of-day stats. Stars/coins use the "star score" (explosions + patience), not checkout points.
     public int Explosions { get; private set; }
@@ -66,6 +81,7 @@ public class StoreManager : MonoBehaviour
             case CustomerKind.Beggar: lines = BeggarLines; break;
             case CustomerKind.Drunk: lines = DrunkLines; break;
             case CustomerKind.NewBill: lines = NewBillLines; break;
+            case CustomerKind.King: lines = KingLines; break;
             default: lines = RudeLines; break;
         }
         string line = lines[Random.Range(0, lines.Length)];
@@ -93,6 +109,7 @@ public class StoreManager : MonoBehaviour
         Score += points;
         Served++;
         Explosions++;
+        Progress.TotalKos++;
         ExplosionScore += points;
         current = null;
         if (queue.Count > 0 && queue[0] == c) queue.RemoveAt(0); else queue.Remove(c);
@@ -158,6 +175,10 @@ public class StoreManager : MonoBehaviour
     {
         "신권으로 거슬러 주세요!", "접힌 돈은 싫어요!", "빳빳한 걸로요!"
     };
+    static readonly string[] KingLines =
+    {
+        "내가 진상의 왕이다!", "무릎 꿇어라, 알바!", "감히 나를 건드려?", "이 가게는 내 거다!"
+    };
     static readonly string[] NewBillChangeLines =
     {
         "더 새 돈으로요!", "구겨진 건 안 받아요!", "한 번 더 찾아봐요!", "신권 없어요?"
@@ -178,6 +199,8 @@ public class StoreManager : MonoBehaviour
     void Awake()
     {
         Instance = this;
+        Progress.EnsureLoaded();
+        FinalMode = Progress.IsFinalDay;
         TimeLeft = DayLength;
         itemRoot = new GameObject("Items").transform;
         itemRoot.SetParent(transform, false);
@@ -198,11 +221,25 @@ public class StoreManager : MonoBehaviour
     {
         if (DayOver) return;
 
-        TimeLeft -= Time.deltaTime;
-        if (TimeLeft <= 0f)
+        if (!FinalMode)
         {
-            TimeLeft = 0f;
-            EndDay();
+            TimeLeft -= Time.deltaTime;
+            if (TimeLeft <= 0f)
+            {
+                TimeLeft = 0f;
+                EndDay();
+                return;
+            }
+        }
+
+        // the final day: the Grand Master walks in alone, and the day lasts exactly as long as that fight
+        if (FinalMode)
+        {
+            if (!kingSpawned && Time.time >= nextSpawn)
+            {
+                kingSpawned = true;
+                Spawn();
+            }
             return;
         }
 
@@ -226,6 +263,7 @@ public class StoreManager : MonoBehaviour
         // Brawl mode: every customer is a boss to beat up. The first six introduce each type in turn.
         spawnCount++;
         CustomerKind kind = rudeSpawned < 6 ? (CustomerKind)(rudeSpawned + 1) : (CustomerKind)Random.Range(1, 7);
+        if (FinalMode) kind = CustomerKind.King;
         rudeSpawned++;
         var body = CharacterBuilder.Build(go.transform, Palette.RandomShirt(), Palette.RandomSkin(), kind);
         body.gameObject.AddComponent<Wobble>();
@@ -487,6 +525,22 @@ public class StoreManager : MonoBehaviour
         }
     }
 
+    /// <summary>Called when a boss fight and its launch are finished. The final boss ends the day (win or lose).</summary>
+    public void BossDone(CustomerKind kind, bool cleared)
+    {
+        if (kind != CustomerKind.King || DayOver) return;
+        if (cleared)
+        {
+            FinalWon = true;
+            Progress.Cleared = true;
+        }
+        else
+        {
+            FinalFailed = true;   // he stays on the last day until he is beaten
+        }
+        EndDay();
+    }
+
     void EndDay()
     {
         DayOver = true;
@@ -504,7 +558,8 @@ public class StoreManager : MonoBehaviour
     public void Restart()
     {
         if (Time.time - dayOverAt < RestartDelay) return;
-        DayNumber++;
+        if (!FinalFailed) DayNumber++;   // failing the final fight repeats the final day
+        Progress.Save();
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 }

@@ -101,12 +101,14 @@ public class ExplosionController : MonoBehaviour
         if (result.Cleared) ApplyMatchupEffect(c.Kind, hitPoint);
         CenterText = (result.Cleared ? MatchupText(c.Kind) + "\n" : "") + "+" + result.Points;
         store.ReportCombo(result.BestCombo);
+        CustomerKind kind = c.Kind;
         store.FinishExplosion(c, result.Points);
         yield return LaunchCustomer(c);
 
         yield return new WaitForSeconds(0.4f);
         CenterText = "";
         CurrentPhase = Phase.Idle;
+        store.BossDone(kind, result.Cleared);   // the final boss ends the day, win or lose
     }
 
     // Each boss has one weak spot: POS vs the suit, mop vs the messy eater, umbrella vs the cash thrower, ...
@@ -145,6 +147,7 @@ public class ExplosionController : MonoBehaviour
             case CustomerKind.Beggar: return "든든한 한 끼!";
             case CustomerKind.Drunk: return "해장 완료!";
             case CustomerKind.NewBill: return "잔돈은 우유로!";
+            case CustomerKind.King: return "대마왕 퇴치!";
             default: return "영수증 슬램!";
         }
     }
@@ -170,6 +173,10 @@ public class ExplosionController : MonoBehaviour
             case CustomerKind.Drunk:
                 BurstPiece.Spawn(hitPoint, Palette.SkinB, 30, 6f);  // hot broth splash
                 ShelfProduct.RestoreAll();
+                break;
+            case CustomerKind.King:
+                BurstPiece.Spawn(hitPoint, Palette.Accent, 60, 9f);  // a shower of gold
+                MoneyBill.Fountain(hitPoint, 50);
                 break;
             default:
                 BurstPiece.Spawn(hitPoint, Palette.Wall, 22, 6f); // flying receipts
