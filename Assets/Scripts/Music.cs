@@ -29,6 +29,14 @@ public class Music : MonoBehaviour
         try { muted = PlayerPrefs.GetInt("p_music_off", 0) == 1; } catch (System.Exception) { }
     }
 
+    public static bool Muted { get { return muted; } }
+
+    public static void ToggleMute()
+    {
+        muted = !muted;
+        try { PlayerPrefs.SetInt("p_music_off", muted ? 1 : 0); PlayerPrefs.Save(); } catch (System.Exception) { }
+    }
+
     public static void Set(Track track)
     {
         Ensure();
@@ -54,11 +62,7 @@ public class Music : MonoBehaviour
     void Update()
     {
         var kb = Keyboard.current;
-        if (kb != null && kb.mKey.wasPressedThisFrame)
-        {
-            muted = !muted;
-            try { PlayerPrefs.SetInt("p_music_off", muted ? 1 : 0); PlayerPrefs.Save(); } catch (System.Exception) { }
-        }
+        if (kb != null && kb.mKey.wasPressedThisFrame) ToggleMute();
 
         AudioClip want = wanted == Track.Fight ? FightClip() : StoreClip();
         if (current == null || current.clip != want)

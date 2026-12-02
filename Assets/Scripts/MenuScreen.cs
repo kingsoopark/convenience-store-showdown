@@ -169,7 +169,8 @@ public class MenuScreen : MonoBehaviour
 
         Progress.EnsureLoaded();
         bool hasSave = Progress.Day > 1 || Progress.Coins > 0 || Progress.Cleared || Progress.TotalKos > 0;
-        float y = 40f;
+        float y = 90f;
+        const float step = 95f;
         if (hasSave)
         {
             string day = Progress.IsFinalDay ? "최종일" : Progress.Day + "일차";
@@ -179,17 +180,18 @@ public class MenuScreen : MonoBehaviour
         {
             AddButton("게임 시작", y, () => Close());
         }
-        y -= 105f;
+        y -= step;
         AddButton("조작법", y, () => { controlsReturn = Mode.Title; Open(Mode.Controls); });
-        y -= 105f;
+        y -= step;
+        AddSettingButtons(ref y, step);
         if (hasSave)
         {
             AddButton("처음부터 다시 (저장 삭제)", y, () => { Progress.Reset(); Close(); ReloadScene(false); });
-            y -= 105f;
+            y -= step;
         }
         AddButton("종료", y, Quit);
 
-        var hint = Text("Hint", new Vector2(0f, -420f), 32f, Palette.Wall, 1500f, 50f);
+        var hint = Text("Hint", new Vector2(0f, -470f), 32f, Palette.Wall, 1500f, 50f);
         hint.text = "방향키 위/아래로 고르고 Enter, 또는 마우스 클릭";
     }
 
@@ -197,14 +199,36 @@ public class MenuScreen : MonoBehaviour
     {
         var title = Text("Title", new Vector2(0f, 290f), 110f, Palette.Accent, 1500f, 160f);
         title.text = "일시정지";
-        float y = 110f;
+        float y = 150f;
+        const float step = 95f;
         AddButton("계속하기", y, Close);
-        y -= 105f;
+        y -= step;
         AddButton("조작법", y, () => { controlsReturn = Mode.Pause; Open(Mode.Controls); });
-        y -= 105f;
+        y -= step;
+        AddSettingButtons(ref y, step);
         AddButton("타이틀로", y, () => { Close(); ReloadScene(true); });
-        y -= 105f;
+        y -= step;
         AddButton("종료", y, Quit);
+    }
+
+    /// <summary>Music and full-screen switches (shared by the title and the pause menu).</summary>
+    void AddSettingButtons(ref float y, float step)
+    {
+        AddButton("음악: " + (Music.Muted ? "꺼짐" : "켜짐"), y, () => { Music.ToggleMute(); RebuildKeepSelection(); });
+        y -= step;
+        AddButton("전체 화면: " + (Screen.fullScreen ? "켜짐" : "꺼짐"), y, () =>
+        {
+            Screen.fullScreenMode = Screen.fullScreen ? FullScreenMode.Windowed : FullScreenMode.FullScreenWindow;
+            RebuildKeepSelection();
+        });
+        y -= step;
+    }
+
+    void RebuildKeepSelection()
+    {
+        int keep = selected;
+        Rebuild();
+        selected = Mathf.Clamp(keep, 0, Mathf.Max(0, buttons.Count - 1));
     }
 
     void BuildControls()

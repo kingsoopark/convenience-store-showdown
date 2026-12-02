@@ -140,6 +140,7 @@ public class FighterRig : MonoBehaviour
 
     void Run(ref Coroutine slot, IEnumerator routine)
     {
+        if (!isActiveAndEnabled) return;   // a hidden/destroyed fighter can't animate (and Unity would log an error)
         if (slot != null) StopCoroutine(slot);
         slot = StartCoroutine(routine);
     }

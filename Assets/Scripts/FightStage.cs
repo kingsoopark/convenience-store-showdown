@@ -1121,6 +1121,7 @@ public class FightStage : MonoBehaviour
         var expl = ExplosionController.Instance;
         // stand the boss back up on the floor for the finishing blow
         airborne = slamming = false;
+        bossDown = false;
         bossY = bossVy = bossRoll = 0f;
         bossRoot.localPosition = new Vector3(bossRoot.localPosition.x, 0f, 0f);
         bossRoot.rotation = Quaternion.Euler(0f, -90f, 0f);
