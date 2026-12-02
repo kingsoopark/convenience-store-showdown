@@ -69,9 +69,11 @@ public class ExplosionController : MonoBehaviour
         // ---- 1. A quick taunt: this is what finally makes the clerk snap ----
         CurrentPhase = Phase.Taunt;
         CenterText = "";
-        store.Taunt(c);
+        string line = store.Taunt(c);
+        // the boss acts out their line (slams the counter, hurls cash, chows down...) before the fight begins
+        yield return TauntAct.Perform(c, line);
         float tw = 0f;
-        while (tw < TauntSeconds && !store.DayOver)
+        while (tw < 0.25f && !store.DayOver)
         {
             tw += Time.deltaTime;
             yield return null;

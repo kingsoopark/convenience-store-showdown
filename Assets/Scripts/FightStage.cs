@@ -505,12 +505,13 @@ public class FightStage : MonoBehaviour
         if (bossRoot != null && bossRoot.gameObject.activeSelf && !launching)
         {
             var bp = bossRoot.localPosition;
-            bp.x = Mathf.Lerp(bp.x, BossBaseX + bossKnock, 14f * dt);
+            bossLunge = Mathf.MoveTowards(bossLunge, 0f, 2.5f * dt);
+            bp.x = Mathf.Lerp(bp.x, BossBaseX + bossKnock + bossLunge, 14f * dt);
             bossRoot.localPosition = bp;
         }
         var cp = clerkRoot.localPosition;
         lunge = Mathf.MoveTowards(lunge, 0f, 3.5f * dt);
-        float wantX = bossRoot.localPosition.x - ClerkGap + dashOffset + lunge;
+        float wantX = bossRoot.localPosition.x - bossLunge - ClerkGap + dashOffset + lunge;
         cp.x = Mathf.Lerp(cp.x, wantX, 16f * dt);
         clerkRoot.localPosition = cp;
 
@@ -535,6 +536,9 @@ public class FightStage : MonoBehaviour
 
     // ---- juggle state: the boss can be popped into the air and slammed back down ----
     float camY = 2.1f;
+    float bossLunge;                 // reserved for the boss's own attacks (steps toward the clerk)
+    bool bossDown;                   // lying on the floor after a knockdown
+    float bossDownUntil, bossStunUntil;
     float lunge;      // the clerk steps into each strike so fists and feet actually connect
     bool flailing, clerkTucked;
     bool airborne, slamming;
@@ -617,7 +621,13 @@ public class FightStage : MonoBehaviour
         }
 
         // tilt: lying back while floating, flat on the slam, upright when standing
-        float wantRoll = !airborne ? 0f : (slamming ? -100f : -55f + Mathf.Clamp(bossVy, -4f, 4f) * 4f);
+        if (bossDown && Time.time >= bossDownUntil)
+        {
+            bossDown = false;                       // gets back up
+            bossStunUntil = Time.time + 0.5f;       // a moment of vulnerability while standing up
+            if (boss != null) boss.Flinch();
+        }
+        float wantRoll = bossDown ? -100f : (!airborne ? 0f : (slamming ? -100f : -55f + Mathf.Clamp(bossVy, -4f, 4f) * 4f));
         bossRoll = Mathf.Lerp(bossRoll, wantRoll, 12f * dt);
         if (bossRoot != null && !launching)
         {
@@ -671,6 +681,16 @@ public class FightStage : MonoBehaviour
         }
     }
 
+    /// <summary>The boss is knocked flat: he lies on the floor for a moment, then gets back up.</summary>
+    void BossKnockdown(float seconds)
+    {
+        bossDown = true;
+        bossDownUntil = Time.time + seconds;
+        airborne = false;
+        slamming = false;
+        bossVy = 0f;
+    }
+
     void Impact()
     {
         // boss hits the floor hard: crater, shockwave, bounce
@@ -696,9 +716,10 @@ public class FightStage : MonoBehaviour
         FloatingWord.Spawn("바닥 꽂기!!", p + new Vector3(0f, 1.7f, -0.5f), Palette.Props, 1.0f, 3.2f);
         StartCoroutine(HitStop(0.08f));
 
-        // a small bounce, then it falls again
-        bossVy = 4.2f;
-        airTime = 2.7f;
+        // he stays down on the floor for a moment, then gets back up (free hits while he's down)
+        airborne = false;
+        bossVy = 0f;
+        BossKnockdown(1.2f);
         if (boss != null) boss.Flinch();
     }
 

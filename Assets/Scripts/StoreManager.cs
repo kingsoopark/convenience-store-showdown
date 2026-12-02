@@ -56,7 +56,7 @@ public class StoreManager : MonoBehaviour
     }
 
     /// <summary>A short taunt from the boss as it steps up to be beaten.</summary>
-    public void Taunt(Customer c)
+    public string Taunt(Customer c)
     {
         string[] lines;
         switch (c.Kind)
@@ -68,7 +68,9 @@ public class StoreManager : MonoBehaviour
             case CustomerKind.NewBill: lines = NewBillLines; break;
             default: lines = RudeLines; break;
         }
-        Provoke(c, 0f, lines[Random.Range(0, lines.Length)]);
+        string line = lines[Random.Range(0, lines.Length)];
+        Provoke(c, 0f, line);
+        return line;
     }
 
     /// <summary>Called when the clerk snaps: clears the counter and freezes normal checkout.</summary>
