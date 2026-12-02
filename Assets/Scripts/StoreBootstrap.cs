@@ -20,6 +20,8 @@ public class StoreBootstrap : MonoBehaviour
         BuildDecor();
 
         Sfx.StartAmbient();
+        Music.Ensure();
+        Music.Set(Music.Track.Store);
         gameObject.AddComponent<ResultsScreen>();
         gameObject.AddComponent<EndingScreen>();
         gameObject.AddComponent<MentalGauge>();
@@ -30,6 +32,7 @@ public class StoreBootstrap : MonoBehaviour
         store.Pay = pay;
         gameObject.AddComponent<ClickInput>();
         gameObject.AddComponent<Hud>();
+        gameObject.AddComponent<MenuScreen>();   // the title screen and the pause menu (drawn on top of everything)
     }
 
     void SetupCameraAndLight()

@@ -80,7 +80,7 @@ public class EndingScreen : MonoBehaviour
         stats.rectTransform.sizeDelta = new Vector2(1500f, 130f);
         stats.color = Palette.Wall;
         stats.outlineColor = (Color32)Palette.Shadow;
-        stats.text = "걸린 날 " + StoreManager.DayNumber + "일   ·   참교육한 진상 " + Progress.TotalKos + "명   ·   쓴 코인 " + Progress.TotalSpent + "\n"
+        stats.text = "걸린 날 " + StoreManager.DayNumber + "일   /   참교육한 진상 " + Progress.TotalKos + "명   /   쓴 코인 " + Progress.TotalSpent + "\n"
                      + "이 가게의 진짜 영웅은 바로 당신!";
         Sfx.Play(Sfx.Id.Star, 1f, 1.5f);
         yield return Wait(1.2f);
@@ -89,7 +89,7 @@ public class EndingScreen : MonoBehaviour
         hint.rectTransform.sizeDelta = new Vector2(1700f, 70f);
         hint.color = Palette.Props;
         hint.outlineColor = (Color32)Palette.Shadow;
-        hint.text = "클릭: 계속 플레이 (코인 상점 · 자유 모드)     R: 처음부터 다시";
+        hint.text = "클릭: 계속 플레이 (코인 상점 / 자유 모드)     R: 처음부터 다시";
         finished = true;
     }
 

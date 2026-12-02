@@ -162,7 +162,7 @@ public class Hud : MonoBehaviour
         dayText.text = m.FinalMode ? "최종일" : StoreManager.DayNumber + "일차";
         taskText.text = m.DayOver ? ""
             : (m.ChangePhase ? "빳빳한 신권을 골라 주세요!" : (IdleTasks.Instance != null ? IdleTasks.Instance.Hint : ""));
-        hintText.text = m.DayOver ? "" : "방향키 + Z X C";
+        hintText.text = m.DayOver ? "" : "Esc 메뉴 / M 음악";
 
         var explosion = ExplosionController.Instance;
         centerText.text = explosion != null && !m.DayOver ? explosion.CenterText : "";

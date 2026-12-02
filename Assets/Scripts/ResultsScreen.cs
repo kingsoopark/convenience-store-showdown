@@ -242,7 +242,7 @@ public class ResultsScreen : MonoBehaviour
         }
 
         if (store != null && store.FinalFailed) startLabel.text = "[Space] 다시 도전! (최종전)";
-        else if (!Progress.Cleared && Progress.Day + 1 == Progress.FinalDay) startLabel.text = "[Space] 다음 날 시작 — 내일은 최종 보스!";
+        else if (!Progress.Cleared && Progress.Day + 1 == Progress.FinalDay) startLabel.text = "[Space] 다음 날 시작 - 내일은 최종 보스!";
         else startLabel.text = "[Space] 다음 날 시작";
     }
 

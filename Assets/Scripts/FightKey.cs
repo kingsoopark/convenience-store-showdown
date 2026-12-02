@@ -19,6 +19,7 @@ public static class FightInput
     public static bool TryGet(out FightKey key)
     {
         key = FightKey.Punch;
+        if (MenuScreen.Blocking) return false;   // a menu is open: the fight ignores the keyboard
         var kb = Keyboard.current;
         if (kb == null) return false;
 

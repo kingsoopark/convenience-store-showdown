@@ -439,7 +439,7 @@ public class FightStage : MonoBehaviour
 
             // Tab opens/closes the combo list
             var kb0 = UnityEngine.InputSystem.Keyboard.current;
-            if (!SimulateInput && kb0 != null && kb0.tabKey.wasPressedThisFrame) hud.ToggleMoveList();
+            if (!SimulateInput && kb0 != null && !MenuScreen.Blocking && kb0.tabKey.wasPressedThisFrame) hud.ToggleMoveList();
 
             // free attacking: every key does its move straight away; named combos are bonuses on top
             FightKey key = FightKey.Punch;
@@ -518,6 +518,7 @@ public class FightStage : MonoBehaviour
         }
         fightCam.tag = "MainCamera";
         fightCam.enabled = true;
+        Music.Set(Music.Track.Fight);
         if (Hud.Instance != null) Hud.Instance.SetFightMode(true);
     }
 
@@ -525,6 +526,7 @@ public class FightStage : MonoBehaviour
     {
         fightCam.enabled = false;
         fightCam.tag = "Untagged";
+        Music.Set(Music.Track.Store);
         if (Hud.Instance != null) Hud.Instance.SetFightMode(false);
         if (storeCam != null)
         {

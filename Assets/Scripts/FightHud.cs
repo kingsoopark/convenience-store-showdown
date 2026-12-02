@@ -85,6 +85,14 @@ public class FightHud : MonoBehaviour
         bannerText.outlineColor = (Color32)Palette.Shadow;
         bannerText.outlineWidth = 0.4f;
 
+        // a permanent cheat sheet along the bottom, so nobody has to remember the keys
+        var strip = Hud.MakeText("Controls", bars.transform, new Vector2(0.5f, 0f), new Vector2(0f, 24f), TextAlignmentOptions.Center, 30f);
+        strip.rectTransform.sizeDelta = new Vector2(1800f, 50f);
+        strip.color = Palette.Wall;
+        strip.outlineColor = (Color32)Palette.Shadow;
+        strip.outlineWidth = 0.3f;
+        strip.text = "Z 펀치   X 킥   C 무기   위 띄우기   아래 꽂기(공중)   \"!\" 뜨면 좌/아래/위로 피하기   Tab 콤보표   Esc 메뉴";
+
         bars.SetActive(false);
     }
 
