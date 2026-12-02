@@ -585,6 +585,7 @@ public class FightStage : MonoBehaviour
     float bossY, bossVy, bossRoll, airTime;
     int airHits;
     const float Gravity = 15f;
+    const float LieHeight = 0.27f;   // body thickness (front to back), added when a fighter lies on the floor
 
     void Launch()
     {
@@ -678,6 +679,8 @@ public class FightStage : MonoBehaviour
             Vector3 centre = new Vector3(0f, 0.9f, 0f);
             float pivot = Mathf.Clamp01(bossY / 0.9f);
             bp.y = bossY + pivot * (centre.y - (Quaternion.Euler(0f, 0f, bossRoll) * centre).y);
+            // lying down: the body has thickness, so lift it by roughly its radius or half of it sinks into the floor
+            bp.y += LieHeight * Mathf.Abs(Mathf.Sin(bossRoll * Mathf.Deg2Rad)) * (1f - pivot);
             bossRoot.localPosition = bp;
             bossRoot.rotation = rot;
         }
@@ -702,7 +705,8 @@ public class FightStage : MonoBehaviour
             }
         }
         var cp = clerkRoot.localPosition;
-        float wantY = airborne ? bossY * 0.8f : 0f;   // meet the boss at his level so air kicks connect
+        float wantY = (airborne ? bossY * 0.8f : 0f)   // meet the boss at his level so air kicks connect
+                      + LieHeight * Mathf.Abs(Mathf.Sin(clerkRoll * Mathf.Deg2Rad));   // and don't sink into the floor when knocked down
         cp.y = Mathf.Lerp(cp.y, wantY, 12f * dt);
         clerkRoot.localPosition = cp;
 
