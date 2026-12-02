@@ -83,6 +83,21 @@ public static class Progress
             for (int i = 0; i < levels.Length; i++) levels[i] = Mathf.Clamp(PlayerPrefs.GetInt("p_lv" + i, 0), 0, Prices[i].Length);
         }
         catch (System.Exception) { /* no save available: start fresh */ }
+
+        // Testing shortcuts for the Windows player:
+        //   ConvenienceStoreShowdown.exe -finalday   jump to the final day (5) with 3000 coins to try the shop
+        //   ConvenienceStoreShowdown.exe -reset      wipe the save and start from day 1
+        foreach (var arg in System.Environment.GetCommandLineArgs())
+        {
+            if (arg == "-reset") Reset();
+            else if (arg == "-finalday")
+            {
+                Day = FinalDay;
+                Cleared = false;
+                Coins = Mathf.Max(Coins, 3000);
+                Save();
+            }
+        }
     }
 
     public static void Save()
