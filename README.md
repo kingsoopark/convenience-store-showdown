@@ -48,5 +48,8 @@ PC 브라우저(키보드 필요)에서 바로 실행됩니다. 처음 로딩에
 - 한글 글꼴: Black Han Sans (SIL OFL, [`Assets/Fonts`](Assets/Fonts)).
 - 설계 문서와 개발 기록: [`docs/기획서.md`](docs/기획서.md), 테스트 안내: [`PLAYTEST.md`](PLAYTEST.md).
 
+## 라이선스
+코드는 [MIT License](LICENSE)입니다. 한글 글꼴 Black Han Sans는 별도로 SIL Open Font License를 따릅니다(`Assets/Fonts`의 라이선스 파일 참고).
+
 ## 상태
 **프로토타입 완성**: 처음부터 엔딩까지 한 번에 플레이할 수 있습니다(자동 플레이로 1~5일차와 엔딩을 확인). 재미·난이도·가격 같은 수치는 추측값이라 계속 조정이 필요하고, 그림과 소리는 임시입니다.
